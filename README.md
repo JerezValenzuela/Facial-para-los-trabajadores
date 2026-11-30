@@ -136,6 +136,7 @@ Las migraciones están versionadas en `supabase/migrations/` y **ya están aplic
 | `…0016_salida_asumida_media_jornada.sql` | Configuración: `half_day_exit_time` (13:00): salida asumida en media jornada (sábado) |
 | `…0015_orden_obligatorio.sql` | `kiosk_register_attendance` con orden obligatorio (sin saltarse pasos; sábado/entrada desde 12:30 sin almuerzo) |
 | `…0018_dias_anulados.sql` | Tabla `annulled_days`: días anulados o feriados por empleado (no cuentan para nada; solo admin, RLS) |
+| `…0019_reconocimiento_por_sucursal.sql` | Reconocimiento y duplicados **por sucursal**: `kiosk_match_face` filtra por la sucursal del kiosco; al enrolar solo bloquea duplicados de la misma sucursal y `admin_face_other_branch_lookalike` avisa (sin bloquear) si se parece a alguien de la otra. Reversión: `supabase/manual/revertir_sucursal_en_reconocimiento.sql` |
 
 Tablas: `branches`, `branch_ips`, `employees`, `face_templates`, `attendance_events`, `failed_attempts`, `alerts`, `settings` y `admin_users`, más tres de soporte: `kiosk_challenges` (retos de un solo uso), `rate_limits` y `audit_log`.
 

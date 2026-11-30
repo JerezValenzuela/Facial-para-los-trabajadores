@@ -94,11 +94,14 @@ export async function POST(req: Request) {
     return kioskError(422, "liveness", "Detectamos un cambio de rostro durante la verificación. Intenta de nuevo.");
   }
 
-  // 4) Comparación facial dentro de Postgres
+  // 4) Comparación facial dentro de Postgres, SOLO entre los empleados de la sucursal
+  //    del kiosco (por IP en producción; la elegida en DEV_MODE). Sin sucursal = todos.
   const query = meanDescriptor(descriptors);
+  const branchId = ctx.branchId ?? ch.branch_id ?? null;
   const { data: matches, error: mErr } = await db.rpc("kiosk_match_face", {
     p_descriptor: JSON.stringify(query),
     p_limit: 3,
+    ...(branchId ? { p_branch_id: branchId } : {}),
   });
   if (mErr) {
     logError("kiosk-match", mErr);

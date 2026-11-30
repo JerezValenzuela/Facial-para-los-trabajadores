@@ -825,8 +825,16 @@ export type Database = {
           seconds_since_last: number
         }[]
       }
+      admin_face_other_branch_lookalike: {
+        Args: { p_employee_id: string }
+        Returns: {
+          branch_name: string
+          distance: number
+          full_name: string
+        }[]
+      }
       kiosk_match_face: {
-        Args: { p_descriptor: string; p_limit?: number }
+        Args: { p_branch_id?: string; p_descriptor: string; p_limit?: number }
         Returns: {
           branch_id: string
           distance: number

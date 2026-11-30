@@ -23,7 +23,7 @@ const ENROLL_MAX_SPREAD = 0.6;
  * Guarda SOLO los vectores (nunca fotos). La función de BD exige
  * consentimiento vigente y rechaza rostros que coinciden con otro empleado.
  */
-export async function enrollFaceAction(input: unknown): Promise<ActionResult> {
+export async function enrollFaceAction(input: unknown): Promise<ActionResult<{ warning?: string }>> {
   try {
     const { supabase } = await requireAdminSession();
     const parsed = enrollSchema.safeParse(input);
@@ -42,7 +42,19 @@ export async function enrollFaceAction(input: unknown): Promise<ActionResult> {
     if (error) return { ok: false, error: friendlyDbError(error, "No se pudo guardar el enrolamiento.") };
     revalidatePath(`/dashboard/empleados/${employeeId}`);
     revalidatePath("/dashboard/empleados");
-    return { ok: true, message: `Rostro enrolado con ${data} muestras.` };
+
+    // Los duplicados solo bloquean dentro de la MISMA sucursal. Si se parece a alguien
+    // de la otra sucursal, se guarda igual y solo se avisa.
+    let warning: string | undefined;
+    const { data: lookalike, error: lErr } = await supabase.rpc("admin_face_other_branch_lookalike", {
+      p_employee_id: employeeId,
+    });
+    if (lErr) logError("enrolar-parecido", lErr);
+    const other = lookalike?.[0];
+    if (other) {
+      warning = `Aviso: este rostro se parece al de ${other.full_name} (${other.branch_name ?? "otra sucursal"}). Se guardó igual porque es de otra sucursal; verifica que no sea la misma persona.`;
+    }
+    return { ok: true, message: `Rostro enrolado con ${data} muestras.`, data: { warning } };
   } catch (e) {
     if (e instanceof UnauthorizedError) return { ok: false, error: "Tu sesión expiró. Vuelve a ingresar." };
     logError("enrolar", e);

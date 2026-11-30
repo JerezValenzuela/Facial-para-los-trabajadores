@@ -55,7 +55,7 @@ export function EnrollClient({ employeeId, employeeName }: { employeeId: string;
   const [samples, setSamples] = useState<Sample[]>([]);
   const [hint, setHint] = useState("Cargando modelos de reconocimiento…");
   const [qualityOk, setQualityOk] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string; warning?: string } | null>(null);
 
   const promptIndex = Math.min(samples.length, PROMPTS.length - 1);
   const done = samples.length >= MAX_SAMPLES;
@@ -192,7 +192,7 @@ export function EnrollClient({ employeeId, employeeName }: { employeeId: string;
     });
     if (result.ok) {
       setStatus("done");
-      setMessage({ ok: true, text: result.message ?? "Enrolamiento guardado." });
+      setMessage({ ok: true, text: result.message ?? "Enrolamiento guardado.", warning: result.data?.warning });
     } else {
       setStatus("ready");
       setMessage({ ok: false, text: result.error });
@@ -283,6 +283,11 @@ export function EnrollClient({ employeeId, employeeName }: { employeeId: string;
             className={`rounded-lg px-3 py-2 text-sm ${message.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}
           >
             {message.text}
+          </p>
+        )}
+        {message?.warning && (
+          <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">
+            ⚠️ {message.warning}
           </p>
         )}
 
