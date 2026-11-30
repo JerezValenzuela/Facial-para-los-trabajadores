@@ -16,6 +16,7 @@ import { EmptyState, PageHeader } from "@/components/ui";
 import { IconDownload } from "@/components/icons";
 import { AttendanceTable } from "./attendance-table";
 import { EmployeeSummaryTable } from "./employee-summary";
+import { FiltersForm } from "./filters-form";
 
 export const metadata: Metadata = { title: "Asistencia" };
 
@@ -58,43 +59,17 @@ export default async function AttendancePage(props: PageProps<"/dashboard">) {
         }
       />
 
-      <form method="get" className="card jc-filters mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[auto_auto_1fr_1fr_auto_auto] lg:items-end">
-        {view === "resumen" && <input type="hidden" name="vista" value="resumen" />}
-        <div>
-          <label className="label" htmlFor="desde">Desde</label>
-          <input id="desde" name="desde" type="date" defaultValue={filters.from} className="input" />
-        </div>
-        <div>
-          <label className="label" htmlFor="hasta">Hasta</label>
-          <input id="hasta" name="hasta" type="date" defaultValue={filters.to} className="input" />
-        </div>
-        <div>
-          <label className="label" htmlFor="sucursal">Sucursal</label>
-          <select id="sucursal" name="sucursal" defaultValue={filters.branchId ?? ""} className="input">
-            <option value="">Todas</option>
-            {report.branches.map((b) => (
-              <option key={b.id} value={b.id}>{b.name}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor="empleado">Empleado</label>
-          <select id="empleado" name="empleado" defaultValue={filters.employeeId ?? ""} className="input">
-            <option value="">Todos</option>
-            {report.employees.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.full_name}
-                {e.active ? "" : " (inactivo)"}
-              </option>
-            ))}
-          </select>
-        </div>
-        <label className="flex h-[38px] cursor-pointer items-center gap-2 rounded-[10px] border border-slate-200 px-3 text-[12.5px] whitespace-nowrap text-slate-700">
-          <input type="checkbox" name="novedades" value="1" defaultChecked={filters.onlyIssues} className="h-4 w-4 accent-brand-600" />
-          Solo novedades
-        </label>
-        <button className="btn-secondary">Aplicar filtros</button>
-        <p className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-slate-500 sm:col-span-2 lg:col-span-6">
+      <FiltersForm
+        view={view}
+        from={filters.from}
+        to={filters.to}
+        branchId={filters.branchId ?? ""}
+        employeeId={filters.employeeId ?? ""}
+        onlyIssues={filters.onlyIssues}
+        branches={report.branches}
+        employees={report.employees}
+      >
+        <p className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-slate-500 sm:col-span-2 lg:col-span-5">
           <span className="mr-1">Ver rápido:</span>
           {quickLinks.map((q) => (
             <Link key={q.label} href={quick(q.range)} className="jc-chip">
@@ -103,7 +78,7 @@ export default async function AttendancePage(props: PageProps<"/dashboard">) {
           ))}
           <span className="ml-1 text-slate-400">· Rango máximo: {MAX_RANGE_DAYS} días.</span>
         </p>
-      </form>
+      </FiltersForm>
 
       <div className="jc-stagger mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label="Registros" value={report.totals.rows} />
