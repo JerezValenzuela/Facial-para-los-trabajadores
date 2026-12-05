@@ -69,10 +69,10 @@ export const markBodySchema = z.object({
 });
 
 /**
- * Entrada automática (sucursales con entrada sin prueba de vida): solo capturas del rostro
- * de frente. No usa el reto de giros: el servidor crea su propio ticket de un solo uso.
+ * Identificación de frente (sucursales sin reto de giros, hoy Pucará): solo capturas del
+ * rostro. El servidor crea su propio ticket; la marcación se confirma con el botón.
  */
-export const entryBodySchema = z.object({
+export const frontalBodySchema = z.object({
   descriptors: z.array(descriptorSchema).min(2).max(3),
   thumbnail: z.string().max(90_000).optional(),
   scene: z.string().max(135_000).optional(),

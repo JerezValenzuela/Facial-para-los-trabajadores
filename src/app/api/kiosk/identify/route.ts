@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { identifyBodySchema } from "@/lib/kiosk/schemas";
 import { kioskError, kioskGuard, logFailedAttempt, readJsonBody } from "@/lib/kiosk/guard";
 import {
@@ -10,12 +9,9 @@ import {
   traceStats,
   verifyLiveness,
 } from "@/lib/face/liveness";
-import { kioskOptions, lunchAllowedToday } from "@/lib/attendance/events";
-import { FORGOT_EXIT_LOOKBACK_DAYS, findForgottenExit, forgottenExitDayLabel } from "@/lib/attendance/forgot-exit";
+import { respondIdentified } from "@/lib/kiosk/identified-response";
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { decodeJpegDataUrl, SCENE_MAX_BYTES, uploadEvidence } from "@/lib/evidence";
-import { addDays, todayInTz } from "@/lib/time";
 import { logError } from "@/lib/log";
 
 /**
@@ -136,101 +132,12 @@ export async function POST(req: Request) {
     return kioskError(409, "ambiguo", "No pudimos identificarte con certeza. Intenta de nuevo con mejor iluminación.");
   }
 
-  const match = under[0];
-  const firstName = match.full_name.split(/\s+/)[0];
-
-  // 5) Estado del día del empleado
-  const { data: statusRows, error: sErr } = await db.rpc("kiosk_employee_status", { p_employee_id: match.employee_id });
-  const status = statusRows?.[0];
-  if (sErr || !status) {
-    logError("kiosk-status", sErr);
-    return kioskError(503, "servicio", "Servicio no disponible. Intenta en un momento.");
-  }
-  if (status.day_complete || !status.next_event) {
-    return NextResponse.json({
-      ok: true,
-      status: "complete",
-      employee: { firstName, fullName: match.full_name },
-      message: "Ya registraste todas tus marcaciones de hoy.",
-    });
-  }
-  if (status.seconds_since_last !== null && status.seconds_since_last < settings.cooldown_seconds) {
-    return NextResponse.json({
-      ok: true,
-      status: "cooldown",
-      employee: { firstName, fullName: match.full_name },
-      waitSeconds: settings.cooldown_seconds - status.seconds_since_last,
-    });
-  }
-
-  // Evidencia si está habilitada: miniatura del rostro + foto completa de la escena.
-  let evidencePath: string | null = null;
-  let scenePath: string | null = null;
-  if (settings.evidence_enabled) {
-    const face = decodeJpegDataUrl(thumbnail);
-    const sceneJpeg = decodeJpegDataUrl(scene, SCENE_MAX_BYTES);
-    [evidencePath, scenePath] = await Promise.all([
-      face ? uploadEvidence("eventos", todayInTz(), face) : Promise.resolve(null),
-      sceneJpeg ? uploadEvidence("eventos", todayInTz(), sceneJpeg) : Promise.resolve(null),
-    ]);
-  }
-
-  const { error: upErr } = await db
-    .from("kiosk_challenges")
-    .update({
-      employee_id: match.employee_id,
-      match_distance: match.distance,
-      identified_at: new Date().toISOString(),
-      evidence_path: evidencePath,
-      scene_path: scenePath,
-      branch_id: ctx.branchId ?? ch.branch_id,
-    })
-    .eq("id", ch.id);
-  if (upErr) {
-    logError("kiosk-ticket", upErr);
-    return kioskError(503, "servicio", "Servicio no disponible. Intenta en un momento.");
-  }
-
-  // Marcaciones de hoy → las 4 opciones (Entrar, Salir a almuerzo, Regresar, Salir) con su estado.
-  // Y las de los últimos días → aviso si el último día trabajado quedó sin salida.
-  const today = todayInTz();
-  const [{ data: todayEvents }, { data: recentEvents }, { data: emp }] = await Promise.all([
-    db
-      .from("attendance_events")
-      .select("event_type, occurred_at")
-      .eq("employee_id", match.employee_id)
-      .eq("work_date", today),
-    db
-      .from("attendance_events")
-      .select("work_date, event_type")
-      .eq("employee_id", match.employee_id)
-      .lt("work_date", today)
-      .gte("work_date", addDays(today, -FORGOT_EXIT_LOOKBACK_DAYS)),
-    db.from("employees").select("no_lunch_days").eq("id", match.employee_id).maybeSingle(),
-  ]);
-  // Botones según el ORDEN OBLIGATORIO. Hoy no hay almuerzo si es su día sin
-  // almuerzo (ej. sábado) o si entró desde la hora de corte (12:30, ya almorzado).
-  const entradaAt = todayEvents?.find((e) => e.event_type === "ENTRADA")?.occurred_at;
-  const lunchToday = lunchAllowedToday({
-    date: today,
-    noLunchDays: emp?.no_lunch_days,
-    entrada: entradaAt ? new Date(entradaAt) : null,
-    cutoffTime: settings.no_lunch_after_time,
-  });
-  const options = kioskOptions(todayEvents ?? [], { lunchToday });
-
-  // Solo en la primera identificación del día (antes de marcar nada hoy).
-  const forgottenDay = todayEvents?.length ? null : findForgottenExit(recentEvents ?? [], today);
-
-  return NextResponse.json({
-    ok: true,
-    status: "identified",
-    ticket: ch.id,
-    employee: { firstName, fullName: match.full_name },
-    options,
-    // Sugerido = el primero que se puede marcar ahora (ej. sábado tras Entrar: Salir).
-    suggested: options.find((o) => o.status === "available")?.event ?? null,
-    forgotExit: forgottenDay ? { date: forgottenDay, label: forgottenExitDayLabel(forgottenDay, today) } : null,
-    ticketTtlSeconds: 60,
+  return respondIdentified({
+    ticketId: ch.id,
+    match: under[0],
+    branchId: ctx.branchId ?? ch.branch_id,
+    settings,
+    thumbnail,
+    scene,
   });
 }
