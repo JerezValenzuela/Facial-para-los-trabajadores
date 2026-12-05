@@ -18,6 +18,8 @@ export type KioskContext = {
   userAgent: string;
   branchId: string | null;
   branchName: string | null;
+  /** Código de la sucursal (ej. "pucara"). */
+  branchCode: string | null;
   devMode: boolean;
 };
 
@@ -63,7 +65,7 @@ export async function logFailedAttempt(input: {
 }
 
 type GuardOptions = {
-  route: "status" | "challenge" | "identify" | "mark";
+  route: "status" | "challenge" | "identify" | "mark" | "entry";
   /** Peticiones permitidas por minuto y por IP. */
   perMinute: number;
   device?: DeviceSignals;
@@ -141,12 +143,14 @@ export async function kioskGuard(
   }
 
   let branchName: string | null = null;
+  let branchCode: string | null = null;
   if (resolved) {
-    const { data: b } = await db.from("branches").select("name").eq("id", resolved).maybeSingle();
+    const { data: b } = await db.from("branches").select("name, code").eq("id", resolved).maybeSingle();
     branchName = b?.name ?? null;
+    branchCode = b?.code ?? null;
   }
 
-  return { ok: true, ctx: { ip, userAgent: userAgent.slice(0, 400), branchId: resolved, branchName, devMode } };
+  return { ok: true, ctx: { ip, userAgent: userAgent.slice(0, 400), branchId: resolved, branchName, branchCode, devMode } };
 }
 
 /** Lee un cuerpo JSON con límite de tamaño (evita cargas abusivas). */

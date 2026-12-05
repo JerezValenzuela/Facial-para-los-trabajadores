@@ -47,6 +47,8 @@ type IdentifiedPhase = {
   seconds: number;
 };
 
+type SuccessPhase = { name: "success"; firstName: string; title: string; time: string; info: string | null; warn: boolean };
+
 type Phase =
   | { name: "boot"; note: string }
   | { name: "blocked"; title: string; message: string }
@@ -57,9 +59,9 @@ type Phase =
   | { name: "verifying" }
   | IdentifiedPhase
   /** Aviso rojo "olvidaste marcar tu salida" antes de mostrar las opciones. */
-  | { name: "reminder"; dayLabel: string; next: IdentifiedPhase }
+  | { name: "reminder"; dayLabel: string; next: IdentifiedPhase | SuccessPhase }
   | { name: "marking"; firstName: string; label: string }
-  | { name: "success"; firstName: string; title: string; time: string; info: string | null; warn: boolean }
+  | SuccessPhase
   | {
       name: "permission";
       ticket: string;
@@ -173,6 +175,8 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
   const restUntilRef = useRef(0);
   const lastSeenRef = useRef(0);
   const deviceRef = useRef<DeviceSignals>({});
+  /** Sucursal con ENTRADA AUTOMÁTICA de frente (Pucará): lo decide el servidor. */
+  const quickEntryRef = useRef(false);
 
   const [phase, setPhase] = useState<Phase>({ name: "boot", note: "Iniciando…" });
   const [hint, setHint] = useState("Acércate a la cámara para marcar");
@@ -288,6 +292,73 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     };
     setHint("");
     setPhase({ name: "challenge", steps, stepIndex: 0 });
+  }
+
+  /**
+   * ENTRADA AUTOMÁTICA (solo sucursales configuradas, hoy Pucará): con el rostro de
+   * frente, el servidor reconoce y, si es su primera marcación del día, registra la
+   * entrada al instante. Si le toca otra marcación, sigue el flujo normal con giros.
+   */
+  async function quickEntry(snap: FaceSnapshot) {
+    const faceapi = faceapiRef.current;
+    const video = videoRef.current;
+    if (!faceapi || !video) return;
+    setPhase({ name: "verifying" });
+    const c = await api("/api/kiosk/challenge", { device: deviceRef.current, branchCode });
+    if (!c.ok) return handleError(c);
+    const first = await computeDescriptor(faceapi, video);
+    await new Promise((res) => window.setTimeout(res, 250));
+    const second = first ? await computeDescriptor(faceapi, video) : null;
+    if (!first || !second) {
+      setPhase({
+        name: "notice",
+        tone: "error",
+        title: "Solo una persona",
+        message: "Colócate solo tú frente a la cámara, de frente, y vuelve a intentarlo.",
+      });
+      return;
+    }
+    const thumbnail = captureThumbnail(video, snap.box);
+    const scene = captureScene(video);
+    const r = await api("/api/kiosk/entry", {
+      challengeId: String(c.data.challengeId),
+      descriptors: [first.descriptor, second.descriptor],
+      thumbnail: thumbnail ?? undefined,
+      scene: scene ?? undefined,
+      device: deviceRef.current,
+      branchCode,
+    });
+    if (!r.ok) {
+      if (r.data.code === "no_aplica") {
+        quickEntryRef.current = false;
+        return startChallenge();
+      }
+      return handleError(r);
+    }
+    const d = r.data;
+    if (d.status === "needs_liveness") return startChallenge();
+    if (d.status === "cooldown") {
+      const employee = (d.employee as { firstName: string }) ?? { firstName: "" };
+      setPhase({
+        name: "notice",
+        tone: "info",
+        title: `Hola, ${employee.firstName}`,
+        message: `Tu entrada ya está registrada. Espera ${Number(d.waitSeconds) || 60} segundos antes de la siguiente marcación.`,
+      });
+      return;
+    }
+    beep(true);
+    const success: SuccessPhase = {
+      name: "success",
+      firstName: String(d.firstName ?? ""),
+      title: `${String(d.eventLabel ?? "Entrada")} registrada`,
+      time: String(d.time ?? ""),
+      info: (d.info as string | null) ?? null,
+      warn: Boolean(d.warn),
+    };
+    const forgot = d.forgotExit as { label?: string } | null | undefined;
+    if (forgot?.label) setPhase({ name: "reminder", dayLabel: forgot.label, next: success });
+    else setPhase(success);
   }
 
   async function finishChallenge(snap: FaceSnapshot) {
@@ -476,7 +547,8 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
       setHint("Quédate quieto un momento…");
       if (presenceRef.current >= PRESENCE_FRAMES) {
         presenceRef.current = 0;
-        void startChallenge();
+        if (quickEntryRef.current) void quickEntry(snap);
+        else void startChallenge();
       }
       return;
     }
@@ -576,6 +648,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
       }
       setBranchName((status.data.branchName as string | null) ?? null);
       setDevMode(Boolean(status.data.devMode));
+      quickEntryRef.current = Boolean(status.data.quickEntry);
 
       try {
         setPhase({ name: "boot", note: "Cargando reconocimiento facial…" });
