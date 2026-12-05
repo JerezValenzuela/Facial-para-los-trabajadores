@@ -40,11 +40,16 @@ const state = {
   events: [] as { employee_id: string; event_type: string; at: number }[],
   registerCalls: 0,
   failed: [] as string[],
+  inserts: [] as { table: string; row: Record<string, unknown> }[],
 };
 
-function chain(result: () => unknown) {
+function chain(result: () => unknown, table = "") {
   const p: Record<string, unknown> = {};
-  for (const m of ["select", "update", "eq", "is", "gt", "lt", "gte", "insert"]) p[m] = () => p;
+  for (const m of ["select", "update", "eq", "is", "gt", "lt", "gte"]) p[m] = () => p;
+  p.insert = (row: Record<string, unknown>) => {
+    state.inserts.push({ table, row });
+    return p;
+  };
   p.maybeSingle = async () => result();
   p.single = async () => result();
   p.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve(result()).then(res, rej);
@@ -53,7 +58,7 @@ function chain(result: () => unknown) {
 
 const fakeDb = {
   from: (table: string) =>
-    chain(() => (table === "kiosk_challenges" ? { data: { id: "ch-1" }, error: null } : { data: [], error: null })),
+    chain(() => (table === "kiosk_challenges" ? { data: { id: "ch-1" }, error: null } : { data: [], error: null }), table),
   rpc: async (fn: string, args: Record<string, unknown>) => {
     if (fn === "kiosk_match_face") return { data: state.matches, error: null };
     if (fn === "kiosk_employee_status") {
@@ -117,7 +122,7 @@ const call = async () => {
   const res = await POST(
     new Request("http://x/api/kiosk/entry", {
       method: "POST",
-      body: JSON.stringify({ challengeId: "22222222-2222-4222-8222-222222222222", descriptors: [desc(0.1), desc(0.1)] }),
+      body: JSON.stringify({ descriptors: [desc(0.1), desc(0.1), desc(0.1)] }),
     }),
   );
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
@@ -130,6 +135,7 @@ describe("ruta de entrada automática", () => {
     state.events = [];
     state.registerCalls = 0;
     state.failed = [];
+    state.inserts = [];
   });
 
   it("rostro reconocido sin marcaciones hoy: registra UNA entrada", async () => {
@@ -138,6 +144,9 @@ describe("ruta de entrada automática", () => {
     expect(r.body.status).toBe("marked");
     expect(state.events).toHaveLength(1);
     expect(state.events[0].event_type).toBe("ENTRADA");
+    // Sin reto de giros: el ticket lo crea el servidor, sin pasos de prueba de vida.
+    const ticket = state.inserts.find((i) => i.table === "kiosk_challenges");
+    expect(ticket?.row.steps).toEqual([]);
   });
 
   it("si sigue frente a la cámara, los siguientes intentos no marcan otra vez", async () => {

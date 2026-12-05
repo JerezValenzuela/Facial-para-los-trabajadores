@@ -68,9 +68,11 @@ export const markBodySchema = z.object({
   branchCode: z.string().regex(/^[a-z0-9-]{2,32}$/).optional(),
 });
 
-/** Entrada automática (sucursales con entrada sin prueba de vida): solo rostro de frente. */
+/**
+ * Entrada automática (sucursales con entrada sin prueba de vida): solo capturas del rostro
+ * de frente. No usa el reto de giros: el servidor crea su propio ticket de un solo uso.
+ */
 export const entryBodySchema = z.object({
-  challengeId: z.uuid(),
   descriptors: z.array(descriptorSchema).min(2).max(3),
   thumbnail: z.string().max(90_000).optional(),
   scene: z.string().max(135_000).optional(),

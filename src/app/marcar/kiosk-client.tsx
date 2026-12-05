@@ -53,7 +53,7 @@ type Phase =
   | { name: "boot"; note: string }
   | { name: "blocked"; title: string; message: string }
   | { name: "idle" }
-  | { name: "preparing" }
+  | { name: "preparing"; note?: string }
   | { name: "challenge"; steps: LivenessStep[]; stepIndex: number }
   | { name: "final"; total: number }
   | { name: "verifying" }
@@ -177,6 +177,9 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
   const deviceRef = useRef<DeviceSignals>({});
   /** Sucursal con ENTRADA AUTOMÁTICA de frente (Pucará): lo decide el servidor. */
   const quickEntryRef = useRef(false);
+  const [quickEntryMode, setQuickEntryMode] = useState(false);
+  /** Aviso sobre los pasos de verificación (ej. "tu entrada de hoy ya está registrada"). */
+  const [challengeNote, setChallengeNote] = useState<string | null>(null);
 
   const [phase, setPhase] = useState<Phase>({ name: "boot", note: "Iniciando…" });
   const [hint, setHint] = useState("Acércate a la cámara para marcar");
@@ -261,11 +264,12 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
   }, [phase, branchCode]);
 
   // ---- Lógica por cuadro de video ----
-  async function startChallenge() {
+  async function startChallenge(note?: string) {
     const faceapi = faceapiRef.current;
     const video = videoRef.current;
     if (!faceapi || !video) return;
-    setPhase({ name: "preparing" });
+    setChallengeNote(note ?? null);
+    setPhase({ name: "preparing", note });
     const r = await api("/api/kiosk/challenge", { device: deviceRef.current, branchCode });
     if (!r.ok) return handleError(r);
     const start = await computeDescriptor(faceapi, video);
@@ -303,13 +307,17 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     const faceapi = faceapiRef.current;
     const video = videoRef.current;
     if (!faceapi || !video) return;
+    // Sin reto de giros ni parpadeo: solo 3 capturas del rostro de frente (su promedio
+    // se compara con el MISMO umbral; el servidor exige que sean de la misma persona).
     setPhase({ name: "verifying" });
-    const c = await api("/api/kiosk/challenge", { device: deviceRef.current, branchCode });
-    if (!c.ok) return handleError(c);
-    const first = await computeDescriptor(faceapi, video);
-    await new Promise((res) => window.setTimeout(res, 250));
-    const second = first ? await computeDescriptor(faceapi, video) : null;
-    if (!first || !second) {
+    const captures: number[][] = [];
+    for (let i = 0; i < 3; i++) {
+      if (i) await new Promise((res) => window.setTimeout(res, 150));
+      const c = await computeDescriptor(faceapi, video);
+      if (!c) break;
+      captures.push(c.descriptor);
+    }
+    if (captures.length < 3) {
       setPhase({
         name: "notice",
         tone: "error",
@@ -321,8 +329,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     const thumbnail = captureThumbnail(video, snap.box);
     const scene = captureScene(video);
     const r = await api("/api/kiosk/entry", {
-      challengeId: String(c.data.challengeId),
-      descriptors: [first.descriptor, second.descriptor],
+      descriptors: captures,
       thumbnail: thumbnail ?? undefined,
       scene: scene ?? undefined,
       device: deviceRef.current,
@@ -331,19 +338,23 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     if (!r.ok) {
       if (r.data.code === "no_aplica") {
         quickEntryRef.current = false;
+        setQuickEntryMode(false);
         return startChallenge();
       }
       return handleError(r);
     }
     const d = r.data;
-    if (d.status === "needs_liveness") return startChallenge();
+    // Ya entró hoy: almuerzo, regreso y salida siguen con la verificación de siempre.
+    if (d.status === "needs_liveness") {
+      return startChallenge("Tu entrada de hoy ya está registrada. Para tu siguiente marcación, sigue las instrucciones.");
+    }
     if (d.status === "cooldown") {
       const employee = (d.employee as { firstName: string }) ?? { firstName: "" };
       setPhase({
         name: "notice",
         tone: "info",
         title: `Hola, ${employee.firstName}`,
-        message: `Tu entrada ya está registrada. Espera ${Number(d.waitSeconds) || 60} segundos antes de la siguiente marcación.`,
+        message: `Ya registraste tu marcación. Espera ${Number(d.waitSeconds) || 60} segundos antes de la siguiente.`,
       });
       return;
     }
@@ -649,6 +660,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
       setBranchName((status.data.branchName as string | null) ?? null);
       setDevMode(Boolean(status.data.devMode));
       quickEntryRef.current = Boolean(status.data.quickEntry);
+      setQuickEntryMode(Boolean(status.data.quickEntry));
 
       try {
         setPhase({ name: "boot", note: "Cargando reconocimiento facial…" });
@@ -844,7 +856,11 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
             <Lead
               label="Preparando"
               title="Colócate frente a la cámara"
-              text="Pon la cara dentro del óvalo. En unos segundos empieza la prueba de vida."
+              text={
+                quickEntryMode
+                  ? "Pon la cara dentro del óvalo y mira de frente. Tu entrada se registra sola."
+                  : "Pon la cara dentro del óvalo."
+              }
             />
           )}
 
@@ -852,11 +868,21 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
             <Lead
               label="Registro facial"
               title={hint}
-              text="Pon la cara dentro del óvalo. En unos segundos empieza la prueba de vida."
+              text={
+                quickEntryMode
+                  ? "Pon la cara dentro del óvalo y mira de frente. Tu entrada se registra sola."
+                  : "Pon la cara dentro del óvalo. En unos segundos empieza la prueba de vida."
+              }
             />
           )}
 
-          {phase.name === "preparing" && <Lead label="Preparando" title="Preparando verificación…" />}
+          {phase.name === "preparing" && <Lead label="Preparando" title="Preparando verificación…" text={phase.note} />}
+
+          {phase.name === "challenge" && challengeNote && (
+            <p className="max-w-xl border-2 border-[#201e1d] bg-[#1747a6] px-4 py-3 text-lg font-bold text-white shadow-[4px_4px_0_#201e1d]">
+              {challengeNote}
+            </p>
+          )}
 
           {phase.name === "challenge" && (
             <StepPanel

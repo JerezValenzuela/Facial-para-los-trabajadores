@@ -42,26 +42,30 @@ export async function POST(req: Request) {
     // Otras sucursales: siempre con prueba de vida.
     return kioskError(403, "no_aplica", "Esta sucursal marca con verificación completa.");
   }
-  const { challengeId, descriptors, thumbnail, scene } = parsed.data;
+  const { descriptors, thumbnail, scene } = parsed.data;
   const db = supabaseAdmin();
   const settings = await getSettings();
   const base = { ip: ctx.ip, userAgent: ctx.userAgent, branchId: ctx.branchId };
 
-  // 1) Reto de un solo uso (vigente y de la misma IP)
+  // 1) Ticket de un solo uso para esta marcación, creado aquí mismo (SIN reto de
+  //    giros de cabeza: la entrada automática no tiene prueba de vida). Queda ligado a
+  //    la IP del equipo y a la sucursal; la función de BD lo exige para registrar.
   const nowIso = new Date().toISOString();
   const { data: ch, error: chErr } = await db
     .from("kiosk_challenges")
-    .update({ consumed_at: nowIso })
-    .eq("id", challengeId)
-    .is("consumed_at", null)
-    .gt("expires_at", nowIso)
-    .eq("ip", ctx.ip)
+    .insert({
+      steps: [],
+      ip: ctx.ip,
+      user_agent: ctx.userAgent,
+      branch_id: ctx.branchId,
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+      consumed_at: nowIso,
+    })
     .select("id")
-    .maybeSingle();
-  if (chErr) logError("kiosk-entry", chErr);
-  if (!ch) {
-    await logFailedAttempt({ ...base, reason: "reto_invalido", details: { motivo: "reto_inexistente_usado_o_vencido", flujo: "entrada_automatica" } });
-    return kioskError(400, "reto_invalido", "La verificación caducó. Vuelve a intentarlo.");
+    .single();
+  if (chErr || !ch) {
+    logError("kiosk-entry-ticket", chErr);
+    return kioskError(503, "servicio", "Servicio no disponible. Intenta en un momento.");
   }
 
   // 2) Misma persona en las capturas
