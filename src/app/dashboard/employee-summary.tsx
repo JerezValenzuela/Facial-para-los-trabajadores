@@ -13,7 +13,10 @@ export function EmployeeSummaryTable({
   detailHref,
   defaultExitTime,
   halfDayExitTime = "13:00",
+  showLegend = true,
 }: {
+  /** La explicación se muestra una sola vez (debajo de la última sucursal). */
+  showLegend?: boolean;
   summary: { employees: EmployeeTotals[]; total: TotalsRow };
   branchNames: Record<string, string>;
   detailHref: (employeeId: string) => string;
@@ -90,7 +93,7 @@ export function EmployeeSummaryTable({
           </tfoot>
         </table>
       </div>
-      <ul className="jc-in-top mt-3 max-w-[1400px] space-y-1.5 rounded-[18px] border border-slate-200 bg-[#0e1c14]/40 px-[18px] py-3.5 text-xs text-pretty text-slate-600 backdrop-blur-xl [&_b]:font-semibold [&_b]:text-[#e9efe9]">
+      {showLegend && <ul className="jc-in-top mt-3 max-w-[1400px] space-y-1.5 rounded-[18px] border border-slate-200 bg-[#0e1c14]/40 px-[18px] py-3.5 text-xs text-pretty text-slate-600 backdrop-blur-xl [&_b]:font-semibold [&_b]:text-[#e9efe9]">
         <li>
           <b>Horas marcadas</b> = días bien marcados (de la entrada a la salida, menos el almuerzo que tomó).{" "}
           <b>Horas asumidas</b> = días que no marcó bien: se cuenta hasta las {defaultExitTime} con 1 h de almuerzo (sábado / media jornada: hasta las {halfDayExitTime}, sin almuerzo).{" "}
@@ -115,7 +118,7 @@ export function EmployeeSummaryTable({
           solo se cuentan sus horas hasta el almuerzo. <b>Sin horas</b>: no se
           pudieron calcular (por ejemplo, entró después de la hora de salida asumida y no marcó “Salir”); revisa esos días (toca el nombre).
         </li>
-      </ul>
+      </ul>}
     </>
   );
 }

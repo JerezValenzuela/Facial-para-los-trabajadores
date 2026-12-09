@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { requireAdminSession } from "@/lib/auth";
 import {
@@ -37,6 +38,11 @@ export default async function AttendancePage(props: PageProps<"/dashboard">) {
   const quick = (r: { from: string; to: string }) => `/dashboard?${filtersToQuery({ ...filters, ...r })}${viewQuery}`;
   const viewHref = (v: "lista" | "resumen") => `/dashboard?${query}${v === "resumen" ? "&vista=resumen" : ""}`;
   const summary = summarizeByEmployee(report.rows);
+  // Una tabla por sucursal: primero Pucará, debajo Rumicucho (y las demás por nombre).
+  const branchOrder = (name: string) => (/pucar/i.test(name) ? 0 : /rumicucho/i.test(name) ? 1 : 2);
+  const groups = [...new Set(report.rows.map((r) => r.branchId))]
+    .map((id) => ({ id, name: report.branchName.get(id) ?? "Sin sucursal", rows: report.rows.filter((r) => r.branchId === id) }))
+    .sort((a, b) => branchOrder(a.name) - branchOrder(b.name) || a.name.localeCompare(b.name, "es"));
   const tolFallback = { entry: report.settings.entry_tolerance_minutes, lunch: report.settings.lunch_tolerance_minutes };
   const quickLinks: { label: string; range: { from: string; to: string } }[] = [
     { label: "Hoy", range: { from: today, to: today } },
@@ -113,19 +119,28 @@ export default async function AttendancePage(props: PageProps<"/dashboard">) {
           Prueba con otro rango de fechas o revisa que haya empleados activos.
         </EmptyState>
       ) : view === "resumen" ? (
-        <EmployeeSummaryTable
-          summary={summary}
+        groups.map((g) => (
+          <BranchSection key={g.id} name={g.name} count={g.rows.length} multiple={groups.length > 1}>
+            <EmployeeSummaryTable
+              summary={summarizeByEmployee(g.rows)}
           branchNames={Object.fromEntries(report.branchName)}
           detailHref={(employeeId) => `/dashboard?${filtersToQuery({ ...filters, employeeId })}`}
           defaultExitTime={report.settings.default_exit_time.slice(0, 5)}
           halfDayExitTime={report.settings.half_day_exit_time.slice(0, 5)}
-        />
+              showLegend={g === groups[groups.length - 1]}
+            />
+          </BranchSection>
+        ))
       ) : (
-        <AttendanceTable
-          rows={report.rows}
-          branchNames={Object.fromEntries(report.branchName)}
-          lunchAllowedMinutes={report.settings.lunch_allowed_minutes}
-        />
+        groups.map((g) => (
+          <BranchSection key={g.id} name={g.name} count={g.rows.length} multiple={groups.length > 1}>
+            <AttendanceTable
+              rows={g.rows}
+              branchNames={Object.fromEntries(report.branchName)}
+              lunchAllowedMinutes={report.settings.lunch_allowed_minutes}
+            />
+          </BranchSection>
+        ))
       )}
       <p className="jc-in-top mt-3 max-w-[1400px] rounded-[18px] border border-slate-200 bg-[#0e1c14]/40 px-[18px] py-3.5 text-xs text-pretty text-slate-600 backdrop-blur-xl">
         Filas en <span className="font-semibold text-red-700">rojo</span>: atraso o exceso de almuerzo. En{" "}
@@ -175,5 +190,20 @@ function Stat({
       <p className="text-[11px] font-medium tracking-[0.08em] text-slate-500 uppercase">{label}</p>
       <p className="jc-kpi-value text-[28px] leading-tight font-semibold tracking-tight">{value}</p>
     </div>
+  );
+}
+
+function BranchSection({ name, count, multiple, children }: { name: string; count: number; multiple: boolean; children: ReactNode }) {
+  if (!multiple) return <>{children}</>;
+  return (
+    <section className="mb-6" aria-label={`Sucursal ${name}`}>
+      <h2 className="mb-2 flex items-baseline gap-2 px-1 text-lg font-semibold text-slate-900">
+        {name}
+        <span className="text-xs font-normal text-slate-500">
+          {count} {count === 1 ? "registro" : "registros"}
+        </span>
+      </h2>
+      {children}
+    </section>
   );
 }
