@@ -53,7 +53,7 @@ export default async function AttendancePage(props: PageProps<"/dashboard">) {
         title="Asistencia"
         description={`${range} · Tolerancia de entrada: ${describeTolerance(report.tolerancePeriods, filters.from, filters.to, tolFallback, "entry")} · Almuerzo ${report.settings.lunch_allowed_minutes} min (tolerancia: ${describeTolerance(report.tolerancePeriods, filters.from, filters.to, tolFallback, "lunch")})`}
         actions={
-          <a href={`/api/admin/export?${query}${viewQuery}`} className="btn-primary">
+          <a href={`/api/admin/export?${query}${viewQuery}`} className="btn-primary max-md:w-full">
             <IconDownload className="h-4 w-4" /> Descargar Excel
           </a>
         }
@@ -69,20 +69,20 @@ export default async function AttendancePage(props: PageProps<"/dashboard">) {
         branches={report.branches}
         employees={report.employees}
       >
-        <p className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-slate-500 sm:col-span-2 lg:col-span-5">
-          <span className="mr-1">Ver rápido:</span>
+        <p className="jc-quick flex flex-wrap items-center gap-1.5 text-[11.5px] text-slate-500 sm:col-span-2 lg:col-span-5">
+          <span className="mr-1 max-md:sr-only">Ver rápido:</span>
           {quickLinks.map((q) => (
             <Link key={q.label} href={quick(q.range)} className="jc-chip">
               {q.label}
             </Link>
           ))}
-          <span className="ml-1 text-slate-400">· Rango máximo: {MAX_RANGE_DAYS} días.</span>
+          <span className="ml-1 text-slate-400 max-md:hidden">· Rango máximo: {MAX_RANGE_DAYS} días.</span>
         </p>
       </FiltersForm>
 
-      <div className="jc-stagger mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="jc-stagger jc-kpis mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label="Registros" value={report.totals.rows} />
-        <Stat label="Horas trabajadas" value={formatMinutes(summary.total.workedMinutes)} />
+        <Stat label="Horas trabajadas" value={formatMinutes(summary.total.workedMinutes)} main />
         <Stat label="Con atraso" value={report.totals.late} tone="red" />
         <Stat label="Exceso de almuerzo" value={report.totals.lunchExcess} tone="red" />
         <Stat label="Incompletos" value={report.totals.incomplete} tone="yellow" />
@@ -147,8 +147,11 @@ function Stat({
   value,
   tone,
   signed,
+  main,
 }: {
   label: string;
+  /** Indicador principal: en el teléfono ocupa todo el ancho. */
+  main?: boolean;
   value: number | string;
   tone?: "red" | "yellow";
   /** Para valores con signo (suplementarias): verde si es a favor, rojo si debe. */
@@ -168,9 +171,9 @@ function Stat({
           ? "text-amber-600"
           : "text-slate-900";
   return (
-    <div className={`jc-kpi ${color}`}>
+    <div className={`jc-kpi ${color} ${main ? "jc-kpi-main" : ""}`}>
       <p className="text-[11px] font-medium tracking-[0.08em] text-slate-500 uppercase">{label}</p>
-      <p className="text-[28px] leading-tight font-semibold tracking-tight">{value}</p>
+      <p className="jc-kpi-value text-[28px] leading-tight font-semibold tracking-tight">{value}</p>
     </div>
   );
 }

@@ -19,6 +19,12 @@ export function FiltersForm(props: Props) {
   const formRef = useRef<HTMLFormElement>(null);
   const [branch, setBranch] = useState(props.branchId);
   const [employee, setEmployee] = useState(props.employeeId);
+  // En el teléfono los campos van plegados detrás de un resumen; en escritorio siempre se ven.
+  const [open, setOpen] = useState(false);
+  const branchLabel = props.branches.find((b) => b.id === props.branchId)?.name ?? "Todas las sucursales";
+  const employeeLabel = props.employees.find((e) => e.id === props.employeeId)?.full_name;
+  const sameDay = props.from === props.to;
+  const fmt = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
   const visible = branch ? props.employees.filter((e) => e.branch_id === branch) : props.employees;
 
   const submit = () => formRef.current?.requestSubmit();
@@ -30,6 +36,24 @@ export function FiltersForm(props: Props) {
       className="card jc-filters mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[auto_auto_1fr_1fr_auto] lg:items-end"
     >
       {props.view === "resumen" && <input type="hidden" name="vista" value="resumen" />}
+      <button
+        type="button"
+        className="jc-filter-toggle sm:col-span-2 md:hidden"
+        aria-expanded={open}
+        aria-controls="filtros-campos"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="min-w-0 text-left">
+          <span className="block text-[11px] font-medium tracking-[0.08em] text-slate-500 uppercase">Filtros</span>
+          <span className="block truncate text-[14px] text-slate-900">
+            {sameDay ? fmt(props.from) : `${fmt(props.from)} – ${fmt(props.to)}`} · {branchLabel}
+            {employeeLabel ? ` · ${employeeLabel}` : ""}
+            {props.onlyIssues ? " · Solo novedades" : ""}
+          </span>
+        </span>
+        <span aria-hidden className={`text-lg transition-transform ${open ? "rotate-180" : ""}`}>⌄</span>
+      </button>
+      <div id="filtros-campos" className={open ? "contents" : "hidden md:contents"}>
       <div>
         <label className="label" htmlFor="desde">Desde</label>
         <input id="desde" name="desde" type="date" defaultValue={props.from} className="input" onChange={(e) => e.target.value >= "2000" && submit()} />
@@ -81,7 +105,7 @@ export function FiltersForm(props: Props) {
           ))}
         </select>
       </div>
-      <label className="flex h-[38px] cursor-pointer items-center gap-2 rounded-[10px] border border-slate-200 px-3 text-[12.5px] whitespace-nowrap text-slate-700">
+      <label className="jc-check flex h-[38px] cursor-pointer items-center gap-2 rounded-[10px] border border-slate-200 px-3 text-[12.5px] whitespace-nowrap text-slate-700">
         <input
           type="checkbox"
           name="novedades"
@@ -92,6 +116,7 @@ export function FiltersForm(props: Props) {
         />
         Solo novedades
       </label>
+      </div>
       {props.children}
     </form>
   );

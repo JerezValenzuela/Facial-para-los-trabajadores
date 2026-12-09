@@ -47,6 +47,9 @@ export function Notice({
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="jc-in-top rounded-[20px] border border-dashed border-slate-300 bg-white px-6 py-12 text-center backdrop-blur-xl">
+      <span aria-hidden className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-xl text-slate-500 md:hidden">
+        ∅
+      </span>
       <p className="font-medium text-slate-700">{title}</p>
       {children && <div className="mt-1 text-sm text-slate-500">{children}</div>}
     </div>

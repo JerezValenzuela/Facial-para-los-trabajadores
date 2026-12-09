@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { annulmentLabel, STATUS_LABEL, summarizeByEmployee, type ReportRow } from "@/lib/attendance/calc";
 import { formatPermission } from "@/lib/attendance/permissions";
 import { formatDateLabel, formatMinutes, formatSignedMinutes, formatTime } from "@/lib/time";
@@ -51,7 +51,44 @@ export function AttendanceTable({
 
   return (
     <>
-      <div className="card overflow-x-auto">
+      {/* Móvil: una tarjeta compacta por trabajador y día (la tabla completa sigue en escritorio). */}
+      <ul className="jc-cards md:hidden" aria-label="Registros de asistencia">
+        {rows.map((r) => {
+          const note = noteOf(r);
+          return (
+            <DayCard
+              key={`${r.employeeId}-${r.date}`}
+              r={r}
+              branch={branchNames[r.branchId] ?? "—"}
+              note={note}
+              lunchAllowedMinutes={lunchAllowedMinutes}
+              onOpen={() => setSelected({ employeeId: r.employeeId, date: r.date, name: r.employeeName })}
+              onNote={() => setNoteTarget({ employeeId: r.employeeId, date: r.date, name: r.employeeName, initial: note ?? "" })}
+              onPick={(mode) => setAnnulTarget({ employeeId: r.employeeId, date: r.date, name: r.employeeName, mode })}
+            />
+          );
+        })}
+        <li className="jc-card-total">
+          <span>
+            Total · {rows.length} {rows.length === 1 ? "registro" : "registros"}
+          </span>
+          <span className="flex flex-wrap justify-end gap-x-3 gap-y-0.5">
+            <span>
+              Horas <b>{formatMinutes(total.workedMinutes)}</b>
+            </span>
+            <span>
+              Supl. <b className={supplementaryTone(total.supplementaryMinutes)}>{formatSignedMinutes(total.supplementaryMinutes)}</b>
+            </span>
+            <span>
+              Atraso <b className={total.lateMinutes ? "text-red-600" : ""}>{total.lateMinutes} min</b>
+            </span>
+            <span>
+              Exceso alm. <b className={total.lunchExcessMinutes ? "text-red-600" : ""}>{total.lunchExcessMinutes} min</b>
+            </span>
+          </span>
+        </li>
+      </ul>
+      <div className="card hidden overflow-x-auto md:block">
         <table className="min-w-full divide-y divide-slate-200">
           <thead className="sticky top-0 bg-slate-50">
             <tr>
@@ -336,6 +373,152 @@ function Row({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onMenu, men
   );
 }
 
+/** Estado del día con color Y texto (Correcto, Incompleto, Atraso, Exceso…). */
+function dayState(r: ReportRow): { tone: "green" | "yellow" | "red" | "blue" | "gray"; label: string } {
+  if (r.annulment) return { tone: "gray", label: r.annulment.kind === "feriado" ? "Feriado" : "Anulado" };
+  if (r.lateMinutes > 0 && r.lunchExcessMinutes > 0) return { tone: "red", label: "Atraso y exceso" };
+  if (r.lateMinutes > 0) return { tone: "red", label: "Atraso" };
+  if (r.lunchExcessMinutes > 0) return { tone: "red", label: "Exceso" };
+  if (r.status === "incompleto" || r.status === "sin_marcaciones") return { tone: "yellow", label: "Incompleto" };
+  if (r.status === "en_curso") return { tone: "blue", label: "En curso" };
+  if (r.status === "permiso") return { tone: "blue", label: "Permiso" };
+  if (r.status === "libre") return { tone: "gray", label: "Día libre" };
+  return { tone: "green", label: "Correcto" };
+}
+
+/**
+ * Tarjeta del teléfono: nombre, estado y las 4 marcaciones + horas. Lo demás (horario,
+ * almuerzo, atraso, suplementarias, observación) va en «Ver detalle», junto con las opciones del día.
+ */
+function DayCard({
+  r,
+  branch,
+  note,
+  lunchAllowedMinutes,
+  onOpen,
+  onNote,
+  onPick,
+}: Omit<RowProps, "onMenu" | "menuOpen"> & { onPick: (mode: AnnulMode) => void }) {
+  const state = dayState(r);
+  const hasMarks = hasMarksOf(r);
+  const struck = r.annulment ? "text-slate-400 line-through" : "";
+  const exit = r.salidaFinal ? formatTime(r.salidaFinal) : r.assumedExit ? `${formatTime(r.assumedExit)}*` : "—";
+  const hours =
+    r.workedMinutes === null
+      ? "—"
+      : `${formatMinutes(r.workedMinutes)}${!r.annulment && (r.assumedExit || r.assumedLunch) ? "*" : ""}`;
+  const lunch =
+    r.lunchMinutes !== null && !r.assumedLunch
+      ? formatMinutes(r.lunchMinutes)
+      : r.assumedLunch
+        ? `${formatMinutes(lunchAllowedMinutes)}* (no lo marcó)`
+        : r.arrivedAfterLunch
+          ? "Entró ya almorzado"
+          : !r.lunchExpected && r.entrada
+            ? "Sin almuerzo"
+            : "—";
+  const details: [string, ReactNode][] = [
+    ["Sucursal", branch],
+    ["Horario", r.dayOff ? "Libre" : r.entryTime || "—"],
+    ["Almuerzo tomado", `${lunch}${r.lunchOngoing ? " (en curso)" : ""}`],
+    ["Exceso de almuerzo", r.lunchExcessMinutes > 0 ? `+${r.lunchExcessMinutes} min` : "0"],
+    ["Atraso", r.lateMinutes > 0 ? `+${r.lateMinutes} min` : "0"],
+    [
+      "Suplementarias",
+      r.supplementaryMinutes === null ? (
+        "—"
+      ) : (
+        <span className={supplementaryTone(r.supplementaryMinutes)}>
+          {formatSignedMinutes(r.supplementaryMinutes)}
+          {r.supplementaryAssumed ? "*" : ""}
+        </span>
+      ),
+    ],
+    ["Estado", r.annulment ? `${annulmentLabel(r.annulment)} · No cuenta` : STATUS_LABEL[r.status]],
+  ];
+  if (r.permission && r.status !== "permiso") details.push(["Permiso", formatPermission(r.permission)]);
+  if (r.annulment?.reason) details.push(["Motivo", r.annulment.reason]);
+  if (r.leftAtLunch) details.push(["Nota", "Salió al almuerzo y no volvió a marcar: horas solo hasta el almuerzo"]);
+
+  return (
+    <li className={`jc-card jc-card-${state.tone}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className={`truncate text-[15px] leading-5 font-semibold text-slate-900 ${struck}`}>{r.employeeName}</p>
+          <p className="truncate text-xs text-slate-500">
+            {formatDateLabel(r.date)} · {branch}
+          </p>
+        </div>
+        <span className={`jc-state jc-state-${state.tone}`}>{state.label}</span>
+      </div>
+      <dl className={`jc-marks ${struck}`}>
+        <div>
+          <dt>Entrada</dt>
+          <dd>{formatTime(r.entrada)}</dd>
+        </div>
+        <div>
+          <dt>Sal. alm.</dt>
+          <dd>{formatTime(r.salidaAlmuerzo)}</dd>
+        </div>
+        <div>
+          <dt>Regreso</dt>
+          <dd>{formatTime(r.regresoAlmuerzo)}</dd>
+        </div>
+        <div>
+          <dt>Salida</dt>
+          <dd className={!r.salidaFinal && r.assumedExit ? "text-slate-400 italic" : ""}>{exit}</dd>
+        </div>
+        <div>
+          <dt>Horas</dt>
+          <dd className="font-semibold">{hours}</dd>
+        </div>
+      </dl>
+      {note && (
+        <p className="mt-1.5 line-clamp-2 text-xs whitespace-pre-line text-amber-800">📝 {note}</p>
+      )}
+      <details className="jc-card-more">
+        <summary>
+          <span className="jc-card-more-label">Ver detalle</span>
+          <span className="flex gap-1.5" onClick={(e) => e.preventDefault()}>
+            {hasMarks && (
+              <button type="button" className="jc-icon-btn" onClick={onOpen} aria-label={`Ver las fotos de ${r.employeeName}`}>
+                📷
+              </button>
+            )}
+            <button
+              type="button"
+              className={`jc-icon-btn ${note ? "jc-icon-btn-on" : ""}`}
+              onClick={onNote}
+              aria-label={note ? `Editar observación de ${r.employeeName}` : `Agregar observación de ${r.employeeName}`}
+            >
+              {note ? "📝" : "+"}
+            </button>
+          </span>
+        </summary>
+        <dl className="jc-card-details">
+          {details.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-2 grid gap-2">
+          {annulMenuItems(r).map((it) => (
+            <button key={it.mode} type="button" className="btn-secondary justify-start text-left" onClick={() => onPick(it.mode)}>
+              <span aria-hidden>{it.icon}</span>
+              <span>
+                <span className="block">{it.label}</span>
+                <span className="block text-xs font-normal opacity-70">{it.hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </details>
+    </li>
+  );
+}
+
 /**
  * Fila de un día ANULADO o FERIADO: tachada y en gris. Se ve todo lo que marcó (y sus fotos),
  * pero no cuenta para nada.
@@ -392,6 +575,28 @@ function AnnulledRow({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onM
   );
 }
 
+type AnnulMenuItem = { mode: AnnulMode; icon: string; label: string; hint: string };
+
+/** Opciones del menú ⋯ (las mismas en la tabla y en las tarjetas del teléfono). */
+function annulMenuItems(r: ReportRow): AnnulMenuItem[] {
+  const firstName = r.employeeName.split(" ")[0];
+  return !r.annulment
+    ? [
+        { mode: "anular", icon: "🚫", label: "Anular día", hint: `Solo ${firstName}: ese día no cuenta para nada` },
+        { mode: "feriado", icon: "📅", label: "Feriado (todos)", hint: "Anula este día para todos los empleados" },
+      ]
+    : r.annulment.kind === "feriado"
+      ? [
+          { mode: "quitar", icon: "↩️", label: `Quitar anulación a ${firstName}`, hint: "Si sí trabajó y quieres que le cuente" },
+          { mode: "quitar_feriado", icon: "📅", label: "Quitar el feriado a todos", hint: "El día vuelve a contar para todos" },
+        ]
+      : [
+          { mode: "quitar", icon: "↩️", label: "Quitar anulación", hint: "El día vuelve a contar como antes" },
+          { mode: "feriado", icon: "📅", label: "Feriado (todos)", hint: "Anula este día para todos los empleados" },
+        ];
+
+}
+
 /** Menú flotante del botón ⋯ (se cierra al tocar fuera, con Escape o al desplazar). */
 function RowMenu({
   menu,
@@ -404,7 +609,6 @@ function RowMenu({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const r = menu.row;
-  const firstName = r.employeeName.split(" ")[0];
 
   useEffect(() => {
     ref.current?.querySelector<HTMLButtonElement>("button")?.focus();
@@ -429,20 +633,7 @@ function RowMenu({
     };
   }, [onClose]);
 
-  const items: { mode: AnnulMode; icon: string; label: string; hint: string }[] = !r.annulment
-    ? [
-        { mode: "anular", icon: "🚫", label: "Anular día", hint: `Solo ${firstName}: ese día no cuenta para nada` },
-        { mode: "feriado", icon: "📅", label: "Feriado (todos)", hint: "Anula este día para todos los empleados" },
-      ]
-    : r.annulment.kind === "feriado"
-      ? [
-          { mode: "quitar", icon: "↩️", label: `Quitar anulación a ${firstName}`, hint: "Si sí trabajó y quieres que le cuente" },
-          { mode: "quitar_feriado", icon: "📅", label: "Quitar el feriado a todos", hint: "El día vuelve a contar para todos" },
-        ]
-      : [
-          { mode: "quitar", icon: "↩️", label: "Quitar anulación", hint: "El día vuelve a contar como antes" },
-          { mode: "feriado", icon: "📅", label: "Feriado (todos)", hint: "Anula este día para todos los empleados" },
-        ];
+  const items = annulMenuItems(r);
 
   return (
     <div

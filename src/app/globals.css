@@ -646,3 +646,411 @@ body {
     }
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Panel en el teléfono (< 768 px): tarjetas, barra inferior, objetivos táctiles
+   de 44 px, campos de 16 px (el iPhone no hace zoom) y zonas seguras.
+   En escritorio no cambia nada: todo lo de abajo vive dentro de max-width: 767.98px
+   o en clases que solo se usan en las vistas móviles (.jc-card*, .jc-tabbar…).
+   --------------------------------------------------------------------------- */
+@media screen {
+  /* Tarjetas */
+  .jc-dash .jc-cards {
+    display: grid;
+    gap: 8px;
+  }
+  .jc-dash .jc-card {
+    position: relative;
+    padding: 11px 12px 4px 15px;
+    border-radius: 16px;
+    border: 1px solid var(--jc-glass-border);
+    background: rgba(8, 18, 26, 0.72);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Franja de color a la izquierda (el estado también va en texto). */
+  .jc-dash .jc-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 12px;
+    bottom: 12px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--jc-tone, rgba(220, 240, 228, 0.25));
+  }
+  .jc-dash .jc-card-green { --jc-tone: #5fd497; }
+  .jc-dash .jc-card-yellow { --jc-tone: #f5c46b; }
+  .jc-dash .jc-card-red { --jc-tone: #ff8a80; }
+  .jc-dash .jc-card-blue { --jc-tone: #8cc8f0; }
+  .jc-dash .jc-card-gray { --jc-tone: rgba(220, 240, 228, 0.3); }
+  .jc-dash .jc-card-sum {
+    border-color: rgba(143, 224, 176, 0.35);
+    background: rgba(143, 224, 176, 0.07);
+  }
+
+  .jc-dash .jc-state {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .jc-dash .jc-state::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .jc-dash .jc-state-green { color: #9be8bb; background: rgba(95, 212, 151, 0.14); }
+  .jc-dash .jc-state-yellow { color: #f7cc7c; background: rgba(245, 196, 107, 0.15); }
+  .jc-dash .jc-state-red { color: #ffb3ab; background: rgba(255, 138, 128, 0.16); }
+  .jc-dash .jc-state-blue { color: #b5dcf6; background: rgba(140, 200, 240, 0.15); }
+  .jc-dash .jc-state-gray { color: rgba(233, 239, 233, 0.75); background: rgba(220, 240, 228, 0.09); }
+
+  /* Las 5 cifras del día en una fila */
+  .jc-dash .jc-marks {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 8px;
+    padding: 7px 0 2px;
+    border-top: 1px solid rgba(220, 240, 228, 0.08);
+  }
+  .jc-dash .jc-marks-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .jc-dash .jc-marks dt {
+    font-size: 10.5px;
+    color: rgba(233, 239, 233, 0.6);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .jc-dash .jc-marks dd {
+    font-size: 14.5px;
+    color: var(--jc-text);
+    white-space: nowrap;
+  }
+
+  /* «Ver detalle» */
+  .jc-dash .jc-card-more > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    list-style: none;
+    cursor: pointer;
+  }
+  .jc-dash .jc-card-more > summary::-webkit-details-marker {
+    display: none;
+  }
+  .jc-dash .jc-card-more-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--jc-mint-text);
+  }
+  .jc-dash .jc-card-more-label::after {
+    content: "⌄";
+    font-size: 15px;
+    line-height: 1;
+    transform: translateY(-3px);
+    transition: transform 0.2s;
+  }
+  .jc-dash .jc-card-more[open] .jc-card-more-label::after {
+    transform: translateY(2px) rotate(180deg);
+  }
+  .jc-dash .jc-card-more[open] {
+    padding-bottom: 10px;
+  }
+  .jc-dash .jc-card-details {
+    display: grid;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(220, 240, 228, 0.05);
+  }
+  .jc-dash .jc-card-details > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    font-size: 13px;
+  }
+  .jc-dash .jc-card-details dt {
+    flex-shrink: 0;
+    color: rgba(233, 239, 233, 0.65);
+  }
+  .jc-dash .jc-card-details dd {
+    min-width: 0;
+    text-align: right;
+    color: var(--jc-text);
+  }
+  .jc-dash .jc-icon-btn,
+  .jc-dash .jc-link-btn {
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(220, 240, 228, 0.16);
+    background: rgba(220, 240, 228, 0.04);
+    color: var(--jc-text);
+    font-size: 15px;
+  }
+  .jc-dash .jc-link-btn {
+    font-size: 13px;
+    color: var(--jc-mint-text);
+  }
+  .jc-dash .jc-icon-btn-on {
+    border-color: rgba(245, 196, 107, 0.55);
+    background: rgba(245, 196, 107, 0.14);
+  }
+  .jc-dash .jc-card-total {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    border: 1px solid rgba(143, 224, 176, 0.35);
+    background: rgba(143, 224, 176, 0.07);
+    font-size: 12.5px;
+    color: rgba(233, 239, 233, 0.8);
+  }
+  .jc-dash .jc-card-total b {
+    color: var(--jc-text);
+    font-weight: 600;
+  }
+
+  /* Filtros plegables */
+  .jc-dash .jc-filter-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 44px;
+    width: 100%;
+  }
+
+  /* Barra inferior y hoja «Más» */
+  .jc-dash .jc-tabbar {
+    position: fixed;
+    z-index: 30;
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 5px;
+    border-radius: 24px;
+    border: 1px solid rgba(220, 240, 228, 0.16);
+    background: rgba(8, 18, 24, 0.82);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    backdrop-filter: blur(24px) saturate(150%);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  }
+  .jc-dash .jc-tabbar-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 52px;
+    border-radius: 19px;
+    color: rgba(233, 239, 233, 0.66);
+    font-size: 10.5px;
+    font-weight: 500;
+    transition: background-color 0.2s, color 0.2s;
+  }
+  .jc-dash .jc-tabbar-item[aria-current="page"],
+  .jc-dash .jc-tabbar-item[data-active],
+  .jc-dash .jc-tabbar-item[aria-expanded="true"] {
+    background: rgba(143, 224, 176, 0.14);
+    color: var(--jc-mint-text);
+  }
+  .jc-dash .jc-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 29;
+    background: rgba(3, 9, 12, 0.5);
+    animation: fade 0.2s ease both;
+  }
+  .jc-dash .jc-more-sheet {
+    position: fixed;
+    z-index: 30;
+    left: 10px;
+    right: 10px;
+    bottom: calc(86px + env(safe-area-inset-bottom));
+    display: grid;
+    gap: 4px;
+    padding: 6px;
+    border-radius: 22px;
+    border: 1px solid rgba(220, 240, 228, 0.16);
+    background: rgba(10, 22, 28, 0.94);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    animation: rise 0.3s var(--jc-ease) both;
+  }
+  .jc-dash .jc-more-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 0 16px;
+    border-radius: 16px;
+    font-size: 15px;
+    color: var(--jc-text);
+  }
+  .jc-dash .jc-more-item[aria-current="page"] {
+    background: rgba(143, 224, 176, 0.14);
+    color: var(--jc-mint-text);
+  }
+}
+
+@media screen and (max-width: 767.98px) {
+  /* Espacio para la barra inferior y las zonas seguras del iPhone */
+  .jc-dash .jc-shell {
+    padding-top: calc(10px + env(safe-area-inset-top));
+    padding-left: calc(12px + env(safe-area-inset-left));
+    padding-right: calc(12px + env(safe-area-inset-right));
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    gap: 12px;
+  }
+  .jc-dash .jc-topbar {
+    top: calc(8px + env(safe-area-inset-top));
+  }
+  .jc-dash .jc-nav {
+    border-radius: 22px;
+  }
+
+  /* Táctil: 44 px y texto de 16 px en campos */
+  .jc-dash .input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .jc-dash :is(.btn, .btn-primary, .btn-secondary, .btn-danger, .btn-ghost) {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .jc-dash .jc-filters .btn-secondary {
+    height: 44px;
+  }
+  .jc-dash .jc-check {
+    height: 44px;
+    font-size: 14px;
+  }
+  .jc-dash .jc-check input {
+    width: 20px;
+    height: 20px;
+  }
+  .jc-dash .label {
+    font-size: 12.5px;
+  }
+  .jc-dash .jc-filters {
+    padding: 8px 12px;
+  }
+  .jc-dash .jc-filters:has([aria-expanded="true"]) {
+    padding-bottom: 14px;
+  }
+  /* Accesos rápidos: una fila deslizable de chips */
+  .jc-dash .jc-quick {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -12px;
+    padding: 2px 12px 4px;
+    scrollbar-width: none;
+  }
+  .jc-dash .jc-quick::-webkit-scrollbar {
+    display: none;
+  }
+  .jc-dash .jc-chip {
+    flex-shrink: 0;
+    height: 36px;
+    padding: 0 14px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .jc-dash .jc-chip::after {
+    /* Área táctil de 44 px sin agrandar el chip */
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+  .jc-dash .jc-chip {
+    position: relative;
+  }
+  .jc-dash .jc-segment {
+    display: flex;
+  }
+  .jc-dash .jc-tab {
+    flex: 1;
+    justify-content: center;
+    height: 40px;
+    font-size: 13px;
+  }
+  .jc-dash .jc-back {
+    height: 40px;
+    padding: 0 14px;
+  }
+
+  /* Indicadores: el principal a todo el ancho con número grande */
+  .jc-dash .jc-kpis {
+    gap: 8px;
+  }
+  .jc-dash .jc-kpi {
+    padding: 11px 13px;
+    gap: 2px;
+  }
+  .jc-dash .jc-kpi-value {
+    font-size: 24px;
+    overflow-wrap: anywhere;
+  }
+  .jc-dash .jc-kpi-main {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+  .jc-dash .jc-kpi-main .jc-kpi-value {
+    font-size: 38px;
+  }
+
+  /* Ventanas como hojas que suben desde abajo */
+  .jc-dash .jc-overlay {
+    align-items: flex-end;
+    padding: 0;
+    padding-top: calc(24px + env(safe-area-inset-top));
+  }
+  .jc-dash .jc-modal {
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top));
+    overflow-y: auto;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: sheetUp 0.4s var(--jc-ease) both;
+  }
+  .jc-dash .jc-modal textarea {
+    font-size: 16px;
+  }
+  /* Menú ⋯ de la tabla (en el teléfono las opciones están en la tarjeta, pero por si acaso) */
+  .jc-dash .jc-menu button {
+    min-height: 44px;
+  }
+  .jc-dash h1 {
+    overflow-wrap: anywhere;
+  }
+}
+
+@keyframes sheetUp {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}

@@ -58,7 +58,7 @@ export default async function FailedAttemptsPage(props: PageProps<"/dashboard/in
         description="Cada rechazo del kiosco queda registrado con su motivo, IP y (si está habilitado) una miniatura."
       />
 
-      <form method="get" className="card jc-filters mb-4 flex w-fit max-w-full flex-wrap items-end gap-3">
+      <form method="get" className="card jc-filters mb-4 grid grid-cols-2 gap-3 md:flex md:w-fit md:max-w-full md:flex-wrap md:items-end">
         <div>
           <label className="label" htmlFor="desde">Desde</label>
           <input id="desde" name="desde" type="date" defaultValue={from} className="input" />
@@ -67,16 +67,16 @@ export default async function FailedAttemptsPage(props: PageProps<"/dashboard/in
           <label className="label" htmlFor="hasta">Hasta</label>
           <input id="hasta" name="hasta" type="date" defaultValue={to} className="input" />
         </div>
-        <div>
+        <div className="col-span-2 md:col-span-1">
           <label className="label" htmlFor="motivo">Motivo</label>
-          <select id="motivo" name="motivo" defaultValue={reason ?? ""} className="input min-w-56">
+          <select id="motivo" name="motivo" defaultValue={reason ?? ""} className="input md:min-w-56">
             <option value="">Todos</option>
             {Constants.public.Enums.failed_attempt_reason.map((r) => (
               <option key={r} value={r}>{REASON_LABEL[r]}</option>
             ))}
           </select>
         </div>
-        <button className="btn-secondary">Filtrar</button>
+        <button className="btn-secondary col-span-2 md:col-span-1">Filtrar</button>
       </form>
 
       {counts.size > 0 && (
@@ -94,7 +94,57 @@ export default async function FailedAttemptsPage(props: PageProps<"/dashboard/in
       {!attempts?.length ? (
         <EmptyState title="Sin intentos fallidos en este período" />
       ) : (
-        <div className="card overflow-x-auto">
+        <>
+        <ul className="jc-cards md:hidden" aria-label="Intentos">
+          {attempts.map((a) => {
+            const bad = SUSPICIOUS_REASONS.includes(a.reason);
+            const img = a.evidence_path ? urls[a.evidence_path] : undefined;
+            return (
+              <li key={a.id} className={`jc-card jc-card-${bad ? "red" : "gray"}`}>
+                <div className="flex items-start gap-3">
+                  {img && (
+                    <a href={img} target="_blank" rel="noopener noreferrer" className="shrink-0">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={img} alt="Miniatura del intento" className="h-12 w-12 rounded-lg object-cover" />
+                    </a>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="truncate text-[15px] leading-5 font-semibold text-slate-900">
+                        {a.employee_id ? employeeName.get(a.employee_id) ?? "—" : "Sin identificar"}
+                      </p>
+                      <span className={`jc-state jc-state-${bad ? "red" : "gray"}`}>{bad ? "Sospechoso" : "Rechazado"}</span>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {formatDateTime(a.occurred_at)} · {a.branch_id ? branchName.get(a.branch_id) ?? "—" : "—"}
+                    </p>
+                    <p className="mt-1 text-[13px] font-medium text-slate-700">{REASON_LABEL[a.reason]}</p>
+                  </div>
+                </div>
+                <details className="jc-card-more">
+                  <summary>
+                    <span className="jc-card-more-label">Ver detalle</span>
+                  </summary>
+                  <dl className="jc-card-details">
+                    <div>
+                      <dt>IP</dt>
+                      <dd className="font-mono">{String(a.ip ?? "—")}</dd>
+                    </div>
+                    <div>
+                      <dt>Detalles</dt>
+                      <dd>{summarizeDetails(a.details) || "—"}</dd>
+                    </div>
+                    <div>
+                      <dt>Dispositivo</dt>
+                      <dd className="break-all">{a.user_agent || "—"}</dd>
+                    </div>
+                  </dl>
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="card hidden overflow-x-auto md:block">
           <table className="min-w-full divide-y divide-slate-200">
             <thead className="bg-slate-50">
               <tr>
@@ -135,6 +185,7 @@ export default async function FailedAttemptsPage(props: PageProps<"/dashboard/in
             </tbody>
           </table>
         </div>
+        </>
       )}
       {attempts?.length === LIMIT && (
         <p className="mt-2 text-xs text-slate-500">Se muestran los {LIMIT} más recientes. Reduce el rango para ver más.</p>

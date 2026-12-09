@@ -64,7 +64,38 @@ export default async function AlertsPage() {
           Aparecerán aquí los excesos de almuerzo, almuerzos sin regreso e intentos sospechosos.
         </EmptyState>
       ) : (
-        <div className="card overflow-x-auto">
+        <>
+        <ul className="jc-cards md:hidden" aria-label="Alertas">
+          {alerts.map((a) => {
+            const tone = a.status === "enviada" ? "green" : a.status === "error" ? "red" : "yellow";
+            return (
+              <li key={a.id} className={`jc-card jc-card-${tone}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[15px] leading-5 font-semibold text-slate-900">{ALERT_TYPE_LABEL[a.type]}</p>
+                    <p className="text-xs text-slate-500">
+                      {formatDateTime(a.created_at)} · {a.branch_id ? branchName.get(a.branch_id) ?? "—" : "—"}
+                    </p>
+                  </div>
+                  <span className={`jc-state jc-state-${tone}`}>{ALERT_STATUS_LABEL[a.status]}</span>
+                </div>
+                <p className="mt-1.5 text-[13px] text-slate-700">{a.message}</p>
+                {a.error && <p className="mt-1 text-xs text-red-600">{a.error}</p>}
+                {a.sent_at && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    Enviada: {formatDateTime(a.sent_at)} · {a.channels.join(", ")}
+                  </p>
+                )}
+                {a.status !== "enviada" && env.ALERTS_ENABLED && (
+                  <div className="mt-2">
+                    <ResendButton id={a.id} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="card hidden overflow-x-auto md:block">
           <table className="min-w-full divide-y divide-slate-200">
             <thead className="bg-slate-50">
               <tr>
@@ -104,6 +135,7 @@ export default async function AlertsPage() {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </>
   );

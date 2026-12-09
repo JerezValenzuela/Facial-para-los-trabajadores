@@ -72,7 +72,7 @@ function BranchPicker({ branches }: { branches: { name: string; code: string }[]
           ))}
         </div>
         <div className="border-t-2 border-[#201e1d] px-7 py-4">
-          <Link href="/" className="text-[15px] font-semibold underline underline-offset-4 hover:text-[#e8590c]">
+          <Link href="/" className="inline-flex min-h-11 items-center text-[15px] font-semibold underline underline-offset-4 hover:text-[#e8590c]">
             ← Volver al inicio
           </Link>
         </div>

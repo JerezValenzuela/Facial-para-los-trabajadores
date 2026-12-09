@@ -23,7 +23,25 @@ export function EmployeeSummaryTable({
 }) {
   return (
     <>
-      <div className="card overflow-x-auto">
+      {/* Móvil: tarjeta por empleado con las horas y las suplementarias; el resto en «Ver detalle». */}
+      <ul className="jc-cards md:hidden" aria-label="Resumen por empleado">
+        {summary.employees.map((e) => (
+          <SummaryCard
+            key={e.employeeId}
+            t={e}
+            title={e.employeeName}
+            subtitle={branchNames[e.branchId] ?? "—"}
+            href={detailHref(e.employeeId)}
+          />
+        ))}
+        <SummaryCard
+          t={summary.total}
+          title={`Total · ${summary.employees.length} ${summary.employees.length === 1 ? "empleado" : "empleados"}`}
+          subtitle="Todo el período"
+          total
+        />
+      </ul>
+      <div className="card hidden overflow-x-auto md:block">
         <table className="min-w-full divide-y divide-slate-200">
           <thead className="bg-slate-50">
             <tr>
@@ -139,5 +157,70 @@ function Cells({ t, bold }: { t: TotalsRow; bold?: boolean }) {
         )}
       </td>
     </>
+  );
+}
+
+function SummaryCard({ t, title, subtitle, href, total }: { t: TotalsRow; title: string; subtitle: string; href?: string; total?: boolean }) {
+  const supl = t.supplementaryMinutes > 0 ? "text-emerald-700" : t.supplementaryMinutes < 0 ? "text-red-600" : "text-slate-500";
+  const issues = t.daysBadlyMarked + t.daysWithoutHours;
+  const state = t.lostMinutes
+    ? { tone: "red", label: "Atraso o exceso" }
+    : issues
+      ? { tone: "yellow", label: "Incompleto" }
+      : { tone: "green", label: "Correcto" };
+  const rows: [string, string, string?][] = [
+    ["Días trabajados", String(t.daysWorked)],
+    ["Faltas", String(t.absences), t.absences ? "text-amber-700" : undefined],
+    ["Permisos", String(t.permissionDays)],
+    ["No marcó bien", String(t.daysBadlyMarked), t.daysBadlyMarked ? "text-amber-700" : undefined],
+    ["Sin horas", String(t.daysWithoutHours), t.daysWithoutHours ? "text-amber-700" : undefined],
+    ["Horas marcadas", formatMinutes(t.markedMinutes)],
+    ["Horas asumidas", formatMinutes(t.assumedMinutes), t.assumedMinutes ? "text-amber-700" : undefined],
+    ["Atraso entrada", `${t.lateMinutes} min`, t.lateMinutes ? "text-red-600" : undefined],
+    ["Exceso almuerzo", `${t.lunchExcessMinutes} min`, t.lunchExcessMinutes ? "text-red-600" : undefined],
+    ["Minutos perdidos", formatMinutes(t.lostMinutes), t.lostMinutes ? "text-red-600" : undefined],
+  ];
+  return (
+    <li className={`jc-card jc-card-${total ? "gray" : state.tone} ${total ? "jc-card-sum" : ""}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-[15px] leading-5 font-semibold text-slate-900">{title}</p>
+          <p className="truncate text-xs text-slate-500">{subtitle}</p>
+        </div>
+        {!total && <span className={`jc-state jc-state-${state.tone}`}>{state.label}</span>}
+      </div>
+      <dl className="jc-marks jc-marks-3">
+        <div>
+          <dt>Total horas</dt>
+          <dd className="font-semibold">{formatMinutes(t.workedMinutes)}</dd>
+        </div>
+        <div>
+          <dt>Suplementarias</dt>
+          <dd className={`font-semibold ${supl}`}>{formatSignedMinutes(t.supplementaryMinutes)}</dd>
+        </div>
+        <div>
+          <dt>Días</dt>
+          <dd>{t.daysWorked}</dd>
+        </div>
+      </dl>
+      <details className="jc-card-more">
+        <summary>
+          <span className="jc-card-more-label">Ver detalle</span>
+          {href && (
+            <Link href={href} className="jc-link-btn" onClick={(e) => e.stopPropagation()}>
+              Ver sus días →
+            </Link>
+          )}
+        </summary>
+        <dl className="jc-card-details">
+          {rows.map(([k, v, tone]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd className={tone}>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </li>
   );
 }

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   IconBell,
+  IconMenu,
   IconClock,
   IconSettings,
   IconShield,
@@ -110,5 +111,74 @@ export function DashboardNav() {
         })}
       </div>
     </nav>
+  );
+}
+
+const mobileMain = items.slice(0, 2).concat(items[3], items[4]);
+const mobileMore = [items[2], items[5]];
+
+/**
+ * Teléfono: barra inferior para usar con el pulgar (Asistencia, Empleados, Intentos, Alertas)
+ * y «Más» con Sucursales y Configuración. Respeta la barra de inicio del iPhone.
+ */
+export function MobileNav() {
+  const pathname = usePathname();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const isActive = (href: string, exact?: boolean) =>
+    exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  const moreActive = mobileMore.some((i) => isActive(i.href));
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMoreOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [moreOpen]);
+
+  return (
+    <>
+      {moreOpen && (
+        <div className="jc-sheet-backdrop md:hidden" onClick={() => setMoreOpen(false)} aria-hidden="true" />
+      )}
+      {moreOpen && (
+        <div className="jc-more-sheet md:hidden" role="menu" aria-label="Más secciones">
+          {mobileMore.map(({ href, label, Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              role="menuitem"
+              aria-current={isActive(href) ? "page" : undefined}
+              className="jc-more-item"
+              onClick={() => setMoreOpen(false)}
+            >
+              <Icon className="h-5 w-5" />
+              {label}
+            </Link>
+          ))}
+        </div>
+      )}
+      <nav aria-label="Secciones" className="jc-tabbar md:hidden print:hidden">
+        {mobileMain.map(({ href, label, Icon, ...rest }) => {
+          const active = isActive(href, "exact" in rest ? rest.exact : false);
+          return (
+            <Link key={href} href={href} aria-current={active ? "page" : undefined} className="jc-tabbar-item">
+              <Icon className="h-[22px] w-[22px]" />
+              <span>{label === "Intentos fallidos" ? "Intentos" : label}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          className="jc-tabbar-item"
+          aria-expanded={moreOpen}
+          aria-haspopup="menu"
+          data-active={moreActive || undefined}
+          onClick={() => setMoreOpen((o) => !o)}
+        >
+          <IconMenu className="h-[22px] w-[22px]" />
+          <span>Más</span>
+        </button>
+      </nav>
+    </>
   );
 }
