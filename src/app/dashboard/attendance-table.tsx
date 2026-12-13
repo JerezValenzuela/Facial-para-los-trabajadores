@@ -1033,7 +1033,7 @@ function EvidenceModal({ selected, onClose }: { selected: Selected; onClose: () 
           {data && visible.length === 0 && <p className="text-sm text-slate-500">No hay marcaciones para mostrar.</p>}
           <div className={`grid gap-5 ${visible.length > 1 ? "md:grid-cols-2" : ""}`}>
             {visible.map((i) => (
-              <figure key={i.key} className="overflow-hidden rounded-[18px] border border-slate-200 bg-[#08120c]/35">
+              <figure key={i.key} className="overflow-hidden rounded-[18px] border border-slate-200 jc-photo-frame">
                 <div className="relative aspect-[4/3] bg-slate-100">
                   {i.sceneUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element

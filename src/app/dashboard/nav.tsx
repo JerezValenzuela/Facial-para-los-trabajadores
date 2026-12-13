@@ -90,7 +90,7 @@ export function DashboardNav() {
 
   return (
     <nav aria-label="Secciones">
-      <div ref={listRef} className="relative flex flex-wrap justify-center gap-1">
+      <div ref={listRef} className="jc-nav-list relative flex flex-wrap justify-center gap-1">
         <span ref={indicatorRef} className="jc-nav-indicator" aria-hidden="true" />
         {items.map(({ href, label, Icon, ...rest }) => {
           const active = isActive(href, "exact" in rest ? rest.exact : false);
@@ -102,9 +102,8 @@ export function DashboardNav() {
               data-href={href}
               aria-current={active ? "page" : undefined}
               onClick={() => setClicked({ href, from: pathname })}
-              className={`relative z-[1] flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-300 ${
-                highlighted ? "text-[#cdf3dc]" : "text-[#e9efe9]/75 hover:bg-[#dcf0e4]/[0.06] hover:text-[#e9efe9]"
-              }`}
+              data-on={highlighted || undefined}
+              className="jc-nav-link relative z-[1] flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-300"
             >
               <Icon className="h-4 w-4" />
               {label}
