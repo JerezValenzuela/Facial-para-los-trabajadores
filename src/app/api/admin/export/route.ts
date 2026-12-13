@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminCheck } from "@/lib/auth";
-import { parseReportFilters } from "@/lib/attendance/filters";
+import { MAX_EXPORT_DAYS, parseReportFilters } from "@/lib/attendance/filters";
 import { loadReport } from "@/lib/attendance/report-data";
 import { attachmentDisposition, buildAttendanceWorkbook, excelFileName } from "@/lib/attendance/excel";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -38,12 +38,12 @@ export async function GET(req: Request) {
   }
   try {
     const params = new URL(req.url).searchParams;
-    const filters = parseReportFilters(params);
+    const filters = parseReportFilters(params, new Date(), { maxDays: MAX_EXPORT_DAYS });
     const report = await loadReport(check.session.supabase, filters);
     const photos = await downloadPhotos(report.rows.map((r) => r.photoPath ?? "").filter(Boolean));
-    // Desde la vista "Resumen por empleado", el Excel se abre en esa hoja.
+    // Seis hojas; desde "Resumen por empleado" abre en «Resumen general», si no en «Marcaciones detalladas».
     const xlsx = await buildAttendanceWorkbook(report, filters, photos, { openSummary: params.get("vista") === "resumen" });
-    // Ej.: "Luis Tamayo desde 01-10-2026 hasta 30-10-2026.xlsx"
+    // Ej.: "JerezCons_Asistencia_Diciembre_2026.xlsx"
     const name = excelFileName(report, filters);
     return new NextResponse(new Uint8Array(xlsx), {
       status: 200,
