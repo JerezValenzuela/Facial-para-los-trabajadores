@@ -16,6 +16,9 @@ const REASON_BY_CODE: Record<string, FailedReason> = {
   TICKET_USADO: "reto_invalido",
   TICKET_EXPIRADO: "reto_invalido",
   TICKET_IP: "reto_invalido",
+  // Calendario laboral (el código exacto queda en details.codigo).
+  SUCURSAL_CERRADA: "fuera_de_orden",
+  SUCURSAL_NO_AUTORIZADA: "fuera_de_orden",
 };
 
 /**

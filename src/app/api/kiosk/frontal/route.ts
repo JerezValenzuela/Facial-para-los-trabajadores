@@ -3,6 +3,7 @@ import { kioskError, kioskGuard, logFailedAttempt, readJsonBody } from "@/lib/ki
 import { SAME_PERSON_MAX_DISTANCE, maxPairwiseDistance, meanDescriptor } from "@/lib/face/liveness";
 import { isFrontalBranch } from "@/lib/kiosk/frontal";
 import { respondIdentified } from "@/lib/kiosk/identified-response";
+import { kioskExtraEmployees, kioskJornadaConfig } from "@/lib/kiosk/jornada-kiosk";
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { logError } from "@/lib/log";
@@ -73,10 +74,15 @@ export async function POST(req: Request) {
   }
 
   // 3) Comparación facial con el mismo umbral, solo empleados de esta sucursal
+  // Calendario laboral: también reconoce a quien tiene hoy jornada autorizada en esta
+  // sucursal (ej. un trabajador de otra sucursal que cubre el domingo). La BD revalida al marcar.
+  const jornadaConfig = await kioskJornadaConfig(db);
+  const extraIds = kioskExtraEmployees(jornadaConfig, ctx.branchId);
   const { data: matches, error: mErr } = await db.rpc("kiosk_match_face", {
     p_descriptor: JSON.stringify(meanDescriptor(descriptors)),
     p_limit: 3,
     p_branch_id: ctx.branchId,
+    ...(extraIds.length ? { p_extra_employee_ids: extraIds } : {}),
   });
   if (mErr) {
     logError("kiosk-frontal-match", mErr);
@@ -110,6 +116,7 @@ export async function POST(req: Request) {
     return kioskError(409, "ambiguo", "No pudimos identificarte con certeza. Intenta de nuevo con mejor iluminación.");
   }
   return respondIdentified({
+    jornadaConfig,
     ticketId: ch.id,
     match: under[0],
     branchId: ctx.branchId,

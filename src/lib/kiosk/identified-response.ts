@@ -6,7 +6,9 @@ import { FORGOT_EXIT_LOOKBACK_DAYS, findForgottenExit, forgottenExitDayLabel } f
 import type { Settings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { decodeJpegDataUrl, SCENE_MAX_BYTES, uploadEvidence } from "@/lib/evidence";
-import { addDays, todayInTz } from "@/lib/time";
+import { addDays, isoWeekday, todayInTz } from "@/lib/time";
+import type { JornadaConfig } from "@/lib/attendance/jornada";
+import { kioskEmployeeJornada } from "@/lib/kiosk/jornada-kiosk";
 import { logError } from "@/lib/log";
 
 /**
@@ -22,6 +24,8 @@ export async function respondIdentified(input: {
   settings: Settings;
   thumbnail?: string;
   scene?: string;
+  /** Calendario laboral de hoy (null = migración pendiente: comportamiento anterior). */
+  jornadaConfig?: JornadaConfig | null;
 }) {
   const { ticketId, match, branchId, settings, thumbnail, scene } = input;
   const db = supabaseAdmin();
@@ -49,6 +53,21 @@ export async function respondIdentified(input: {
       employee: { firstName, fullName: match.full_name },
       waitSeconds: settings.cooldown_seconds - status.seconds_since_last,
     });
+  }
+
+  // Calendario laboral (servidor): sucursal cerrada o sin jornada autorizada → no se marca la entrada.
+  const jornada = await kioskEmployeeJornada(db, input.jornadaConfig ?? null, match.employee_id, branchId, settings);
+  if (jornada && status.next_event === "ENTRADA") {
+    if (!jornada.open) {
+      return kioskError(
+        403,
+        "sucursal_cerrada",
+        `Hoy la sucursal está cerrada${jornada.name ? ` (${jornada.name})` : ""}. Si debes trabajar, avisa al administrador.`,
+      );
+    }
+    if (!jornada.authorized) {
+      return kioskError(403, "sucursal_no_autorizada", "Hoy no tienes una jornada autorizada en esta sucursal. Avisa al administrador.");
+    }
   }
 
   // Evidencia si está habilitada: miniatura del rostro + foto completa de la escena.
@@ -104,8 +123,12 @@ export async function respondIdentified(input: {
     noLunchDays: emp?.no_lunch_days,
     entrada: entradaAt ? new Date(entradaAt) : null,
     cutoffTime: settings.no_lunch_after_time,
+    scheduleLunch: jornada && !jornada.legacy ? jornada.lunchExpected : undefined,
   });
-  const options = kioskOptions(todayEvents ?? [], { lunchToday });
+  // Día sin almuerzo por horario (sábado, domingo, feriado…): solo Entrar y Salir.
+  const scheduledLunch =
+    jornada && !jornada.legacy ? jornada.lunchExpected : !(emp?.no_lunch_days ?? []).includes(isoWeekday(today));
+  const options = kioskOptions(todayEvents ?? [], { lunchToday, hideLunch: !scheduledLunch });
 
   // Solo en la primera identificación del día (antes de marcar nada hoy).
   const forgottenDay = todayEvents?.length ? null : findForgottenExit(recentEvents ?? [], today);
