@@ -919,6 +919,14 @@ body {
   }
 }
 
+/* Escritorio: las piezas solo-móvil (md:hidden) quedan ocultas aunque las reglas de arriba
+   (sin capa) les den display. Sin esto, en escritorio se veían tarjetas y tabla a la vez. */
+@media screen and (min-width: 768px) {
+  .jc-dash :is(.jc-cards, .jc-filter-toggle, .jc-tabbar, .jc-more-sheet, .jc-sheet-backdrop).md\:hidden {
+    display: none;
+  }
+}
+
 @media screen and (max-width: 767.98px) {
   /* Espacio para la barra inferior y las zonas seguras del iPhone */
   .jc-dash .jc-shell {
