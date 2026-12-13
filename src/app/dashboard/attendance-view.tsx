@@ -12,6 +12,7 @@ import type { ReportData } from "@/lib/attendance/report-data";
 import { addDays, formatDateLabel, formatMinutes, formatSignedMinutes, todayInTz } from "@/lib/time";
 import { describeTolerance } from "@/lib/attendance/tolerance";
 import { EmptyState, PageHeader } from "@/components/ui";
+import { IconAlert, IconBell, IconCalendar, IconCheck, IconClock, IconFileText, IconLogout, IconUsers } from "@/components/icons";
 import { AttendanceTable } from "./attendance-table";
 import { EmployeeSummaryTable } from "./employee-summary";
 import { ExportMenu } from "./export-menu";
@@ -98,21 +99,21 @@ export function AttendanceView({
       </FiltersForm>
 
       <div className="jc-stagger jc-kpis mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-        <Stat label="Registros" value={report.totals.rows} />
-        <Stat label="Horas trabajadas" value={formatMinutes(summary.total.workedMinutes)} main />
-        <Stat label="Con atraso" value={report.totals.late} tone="red" />
-        <Stat label="Exceso de almuerzo" value={report.totals.lunchExcess} tone="red" />
-        <Stat label="Incompletos" value={report.totals.incomplete} tone="yellow" />
-        <Stat label="Suplementarias" value={formatSignedMinutes(summary.total.supplementaryMinutes)} signed={summary.total.supplementaryMinutes} />
+        <Stat label="Registros" icon={IconFileText} value={report.totals.rows} />
+        <Stat label="Horas trabajadas" icon={IconClock} value={formatMinutes(summary.total.workedMinutes)} main />
+        <Stat label="Con atraso" icon={IconAlert} value={report.totals.late} tone="red" />
+        <Stat label="Exceso de almuerzo" icon={IconBell} value={report.totals.lunchExcess} tone="red" />
+        <Stat label="Incompletos" icon={IconAlert} value={report.totals.incomplete} tone="yellow" />
+        <Stat label="Suplementarias" icon={IconCheck} value={formatSignedMinutes(summary.total.supplementaryMinutes)} signed={summary.total.supplementaryMinutes} />
       </div>
       {/* Acumuladores separados (calendario laboral): no se mezclan con las suplementarias de lunes a viernes. */}
       <div className="jc-kpis jc-kpis-sub mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6" aria-label="Acumuladores por tipo de jornada">
-        <Stat small label="Sábados" value={formatMinutes(summary.total.saturdayMinutes)} />
-        <Stat small label="Domingos" value={formatMinutes(summary.total.sundayMinutes)} />
-        <Stat small label="Feriados" value={formatMinutes(summary.total.holidayMinutes)} />
-        <Stat small label="Ausencias" value={report.totals.absences} tone="red" />
-        <Stat small label="Salidas anticipadas" value={report.totals.earlyExits} tone="yellow" />
-        <Stat small label="Tiempo real" value={formatMinutes(summary.total.realWorkedMinutes)} />
+        <Stat small label="Sábados" icon={IconCalendar} value={formatMinutes(summary.total.saturdayMinutes)} />
+        <Stat small label="Domingos" icon={IconCalendar} value={formatMinutes(summary.total.sundayMinutes)} />
+        <Stat small label="Feriados" icon={IconCalendar} value={formatMinutes(summary.total.holidayMinutes)} />
+        <Stat small label="Ausencias" icon={IconUsers} value={report.totals.absences} tone="red" />
+        <Stat small label="Salidas anticipadas" icon={IconLogout} value={report.totals.earlyExits} tone="yellow" />
+        <Stat small label="Tiempo real" icon={IconClock} value={formatMinutes(summary.total.realWorkedMinutes)} />
       </div>
 
       <div className="jc-segment mb-3" role="tablist" aria-label="Vista">
@@ -163,7 +164,7 @@ export function AttendanceView({
           </BranchSection>
         ))
       )}
-      <p className="jc-in-top mt-3 max-w-[1400px] rounded-[18px] border border-slate-200 bg-[#0e1c14]/40 px-[18px] py-3.5 text-xs text-pretty text-slate-600 backdrop-blur-xl">
+      <p className="jc-in-top mt-3 max-w-[1400px] rounded-[18px] border border-slate-200 jc-legend px-[18px] py-3.5 text-xs text-pretty text-slate-600 backdrop-blur-xl">
         Filas en <span className="font-semibold text-red-700">rojo</span>: atraso o exceso de almuerzo. En{" "}
         <span className="font-semibold text-amber-700">amarillo</span>: marcaciones incompletas. En{" "}
         <span className="font-semibold text-sky-700">celeste</span>: permiso todo el día.{" "}
@@ -186,8 +187,11 @@ function Stat({
   signed,
   main,
   small,
+  icon: Icon,
 }: {
   label: string;
+  /** Icono decorativo de la tarjeta. */
+  icon?: (p: { className?: string }) => ReactNode;
   /** Acumulador secundario: número más pequeño. */
   small?: boolean;
   /** Indicador principal: en el teléfono ocupa todo el ancho. */
@@ -212,6 +216,11 @@ function Stat({
           : "text-slate-900";
   return (
     <div className={`jc-kpi ${color} ${main ? "jc-kpi-main" : ""}`}>
+      {Icon && (
+        <span className="jc-kpi-icon" aria-hidden="true">
+          <Icon className="h-[18px] w-[18px]" />
+        </span>
+      )}
       <p className="text-[11px] font-medium tracking-[0.08em] text-slate-500 uppercase">{label}</p>
       <p className={`jc-kpi-value ${small ? "text-[20px]" : "text-[28px]"} leading-tight font-semibold tracking-tight`}>{value}</p>
     </div>

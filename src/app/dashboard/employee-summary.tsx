@@ -96,7 +96,7 @@ export function EmployeeSummaryTable({
           </tfoot>
         </table>
       </div>
-      {showLegend && <ul className="jc-in-top mt-3 max-w-[1400px] space-y-1.5 rounded-[18px] border border-slate-200 bg-[#0e1c14]/40 px-[18px] py-3.5 text-xs text-pretty text-slate-600 backdrop-blur-xl [&_b]:font-semibold [&_b]:text-[#e9efe9]">
+      {showLegend && <ul className="jc-in-top mt-3 max-w-[1400px] space-y-1.5 rounded-[18px] border border-slate-200 jc-legend px-[18px] py-3.5 text-xs text-pretty text-slate-600 backdrop-blur-xl [&_b]:font-semibold [&_b]:text-slate-900">
         <li>
           <b>Horas marcadas</b> = días bien marcados (de la entrada a la salida, menos el almuerzo que tomó).{" "}
           <b>Horas asumidas</b> = días que no marcó bien: se cuenta hasta las {defaultExitTime} con 1 h de almuerzo (sábado / media jornada: hasta las {halfDayExitTime}, sin almuerzo).{" "}
