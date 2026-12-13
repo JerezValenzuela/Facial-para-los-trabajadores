@@ -51,6 +51,16 @@ import type { AttendanceEventType } from "./events";
 import type { DayPermission } from "./permissions";
 import { entryTimeFor, hasLunch, scheduleFromRow, worksOn } from "./schedule";
 import { toleranceFor, type TolerancePeriod } from "./tolerance";
+import {
+  EMPTY_JORNADA_CONFIG,
+  resolveJornada,
+  type AttendanceMode,
+  type DayCategory,
+  type DayKind,
+  type JornadaConfig,
+  type JornadaSource,
+  type WeekdayCategory,
+} from "./jornada";
 
 export type DayRules = {
   entryTime: string; // "08:00" o "08:00:00"
@@ -395,7 +405,46 @@ export type ReportRow = DaySummary & {
    * atraso, exceso de almuerzo, faltas). Los valores del día se conservan solo para verlos.
    */
   annulment: DayAnnulment | null;
+
+  // ---- Calendario laboral v2 (motor de jornadas) ----
+  /** Acumulador de horas del día (un feriado en sábado va a "feriado"). */
+  dayCategory: DayCategory;
+  /** Día de la semana como categoría (para consultas: "sabado" aunque sea feriado). */
+  weekdayCategory: WeekdayCategory;
+  dayKind: DayKind;
+  /** Nombre del feriado o evento del calendario. */
+  dayName: string | null;
+  /** Sucursal efectiva de la jornada (donde marcó o donde le tocaba). */
+  effectiveBranchId: string;
+  /** Debía asistir (si no marca, es falta). */
+  mandatory: boolean;
+  attendanceMode: AttendanceMode;
+  jornadaSource: JornadaSource;
+  /** Hora de salida programada "HH:MM" (o null). */
+  scheduledExit: string | null;
+  /** Minutos que se fue antes de la salida programada (solo con salida real). */
+  earlyExitMinutes: number;
+  /** Tiempo REAL entre marcaciones (sin horas asumidas): null si falta la salida. */
+  realWorkedMinutes: number | null;
+  /** Horas del acumulador ordinario (lunes a viernes; mismo cálculo de siempre, con asumidas). */
+  ordinaryMinutes: number;
+  saturdayMinutes: number;
+  sundayMinutes: number;
+  holidayMinutes: number;
+  /** Falta: debía asistir y no marcó nada (sin permiso ni anulación). */
+  absent: boolean;
 };
+
+/** Tiempo real entre marcaciones: entrada → salida (o → salida al almuerzo si no volvió), menos el almuerzo marcado. */
+export function realWorkedMinutes(s: DaySummary): number | null {
+  if (!s.entrada) return null;
+  if (s.salidaFinal) {
+    const lunch = s.salidaAlmuerzo && s.regresoAlmuerzo ? minutesBetween(s.salidaAlmuerzo, s.regresoAlmuerzo) : 0;
+    return Math.max(0, minutesBetween(s.entrada, s.salidaFinal) - Math.max(0, lunch));
+  }
+  if (s.leftAtLunch && s.salidaAlmuerzo) return Math.max(0, minutesBetween(s.entrada, s.salidaAlmuerzo));
+  return null;
+}
 
 export function buildDailyReport(input: {
   employees: ReportEmployee[];
@@ -416,7 +465,20 @@ export function buildDailyReport(input: {
   permissions?: ReportPermission[];
   observations?: ReportObservation[];
   annulments?: ReportAnnulment[];
+  /** Calendario laboral v2. Sin esto (o vacío) el cálculo es idéntico al anterior. */
+  jornadaConfig?: JornadaConfig;
 }): ReportRow[] {
+  const config = input.jornadaConfig ?? EMPTY_JORNADA_CONFIG;
+  const jornadaOpts = {
+    defaultExitTime: input.assumedExitTime ?? "17:00",
+    halfDayExitTime: input.halfDayExitTime ?? "13:00",
+  };
+  const branchByKey = new Map<string, string>();
+  for (const ev of input.events) {
+    if (ev.branch_id && (ev.event_type === "ENTRADA" || !branchByKey.has(`${ev.employee_id}|${ev.work_date}`))) {
+      branchByKey.set(`${ev.employee_id}|${ev.work_date}`, ev.branch_id);
+    }
+  }
   const byKey = new Map<string, Partial<Record<AttendanceEventType, Date>>>();
   for (const ev of input.events) {
     const key = `${ev.employee_id}|${ev.work_date}`;
@@ -463,27 +525,37 @@ export function buildDailyReport(input: {
       const permission = permissionByKey.get(`${emp.id}|${date}`) ?? null;
       const observation = observationByKey.get(`${emp.id}|${date}`) ?? null;
       const hasEvents = !!events && Object.keys(events).length > 0;
-      const workDay = worksOn(schedule, date);
+      // Jornada del día según el motor (sin configuración: igual que antes).
+      const j = resolveJornada(
+        config,
+        { id: emp.id, branchId: emp.branch_id, schedule },
+        date,
+        { ...jornadaOpts, branchId: branchByKey.get(`${emp.id}|${date}`) ?? null },
+      );
+      const workDay = j.legacy ? worksOn(schedule, date) : j.entryTime !== null;
       // Un día con observación siempre se muestra (la escribió el administrador).
       if (!hasEvents && !permission && !observation) {
-        // Sin marcaciones: solo cuenta en SUS días de trabajo, con el empleado activo y ya registrado.
-        if (!emp.active || date < createdDate || !workDay) continue;
+        // Sin marcaciones: solo si DEBÍA asistir (obligatoria), con el empleado activo y ya registrado.
+        // Rotativos (domingos, feriados), días cerrados y días que no trabaja: sin falta.
+        if (!emp.active || date < createdDate || !j.mandatory) continue;
       }
       // Tolerancias que regían ESE día (cambiarlas no recalcula días anteriores).
       const tol = toleranceFor(input.tolerancePeriods, date, {
         entry: input.toleranceMinutes,
         lunch: input.lunchToleranceMinutes ?? 0,
       });
+      // Sábados, domingos, feriados y jornadas especiales (motor nuevo): nunca se inventa la salida.
+      const noAssumed = !j.legacy && j.category !== "ordinaria";
       const rules: DayRules = {
-        entryTime: entryTimeFor(schedule, date),
-        toleranceMinutes: tol.entry,
-        lunchAllowedMinutes: input.lunchAllowedMinutes,
+        entryTime: j.entryTime ?? entryTimeFor(schedule, date),
+        toleranceMinutes: j.toleranceMinutes ?? tol.entry,
+        lunchAllowedMinutes: j.lunchMinutes ?? input.lunchAllowedMinutes,
         lunchToleranceMinutes: tol.lunch,
-        assumedExitTime: input.assumedExitTime,
-        halfDayExitTime: input.halfDayExitTime,
+        assumedExitTime: noAssumed ? null : input.assumedExitTime,
+        halfDayExitTime: noAssumed ? null : input.halfDayExitTime,
         lunchCutoffTime: input.lunchCutoffTime,
         dayCloseTime: input.dayCloseTime,
-        lunchExpected: hasLunch(schedule, date),
+        lunchExpected: j.legacy ? hasLunch(schedule, date) : j.lunchExpected,
       };
       const summary = summarizeDay(date, events ?? {}, rules, { today: input.today, now: input.now }, permission);
       if (!workDay) {
@@ -492,6 +564,14 @@ export function buildDailyReport(input: {
         summary.flagged = summary.lunchExcessMinutes > 0;
         if (!hasEvents && !permission) summary.status = "libre";
       }
+      const annulment = annulmentByKey.get(`${emp.id}|${date}`) ?? null;
+      const real = realWorkedMinutes(summary);
+      const counted = annulment ? 0 : null;
+      const earlyExit =
+        summary.salidaFinal && j.exitTime && workDay
+          ? Math.max(0, minutesBetween(summary.salidaFinal, zonedToUtc(date, j.exitTime)))
+          : 0;
+      const supplementary = workDay && j.category === "ordinaria" ? computeSupplementary(date, summary, rules) : null;
       rows.push({
         ...summary,
         employeeId: emp.id,
@@ -499,15 +579,32 @@ export function buildDailyReport(input: {
         cedula: emp.cedula,
         position: emp.position,
         branchId: emp.branch_id,
-        entryTime: workDay ? entryTimeFor(schedule, date) : "Libre",
+        entryTime: workDay ? (j.entryTime ?? entryTimeFor(schedule, date)) : "Libre",
         dayOff: !workDay,
         photoPath: photoByKey.get(`${emp.id}|${date}`)?.path ?? null,
         observation,
-        // Solo en sus días de trabajo de lunes a viernes.
-        supplementaryMinutes: workDay ? computeSupplementary(date, summary, rules) : null,
+        // Solo en sus días de trabajo de lunes a viernes (los feriados van aparte).
+        supplementaryMinutes: supplementary,
         supplementaryAssumed: Boolean(summary.assumedExit || summary.assumedLunch),
         // La anulación no hace aparecer filas: solo tacha las que ya se muestran.
-        annulment: annulmentByKey.get(`${emp.id}|${date}`) ?? null,
+        annulment,
+        dayCategory: j.category,
+        weekdayCategory: j.weekdayCategory,
+        dayKind: j.kind,
+        dayName: j.name,
+        effectiveBranchId: j.branchId,
+        mandatory: j.mandatory,
+        attendanceMode: j.mode,
+        jornadaSource: j.source,
+        scheduledExit: workDay ? j.exitTime : null,
+        earlyExitMinutes: annulment ? 0 : earlyExit,
+        realWorkedMinutes: real,
+        // Cada intervalo va a UN solo acumulador (nunca se cuenta dos veces).
+        ordinaryMinutes: counted ?? (j.category === "ordinaria" || j.category === "especial" ? (summary.workedMinutes ?? 0) : 0),
+        saturdayMinutes: counted ?? (j.category === "sabado" ? (j.legacy ? (summary.workedMinutes ?? 0) : (real ?? 0)) : 0),
+        sundayMinutes: counted ?? (j.category === "domingo" ? (j.legacy ? (summary.workedMinutes ?? 0) : (real ?? 0)) : 0),
+        holidayMinutes: counted ?? (j.category === "feriado" ? (real ?? 0) : 0),
+        absent: !annulment && j.mandatory && summary.status === "sin_marcaciones",
       });
     }
   }
@@ -554,6 +651,22 @@ export type EmployeeTotals = {
   lostMinutes: number;
   /** Suma NETA de horas suplementarias (lunes a viernes); negativo = debe tiempo. */
   supplementaryMinutes: number;
+  // ---- Calendario laboral v2 ----
+  /** Acumulador ordinario (lunes a viernes y jornadas especiales). */
+  ordinaryMinutes: number;
+  saturdayMinutes: number;
+  sundayMinutes: number;
+  holidayMinutes: number;
+  /** Tiempo real entre marcaciones (sin horas asumidas). */
+  realWorkedMinutes: number;
+  earlyExitMinutes: number;
+  /** Faltas con permiso de día completo. */
+  justifiedAbsences: number;
+  /** Faltas sin permiso (debía asistir y no marcó). */
+  unjustifiedAbsences: number;
+  /** Jornadas con entrada y sin salida (o a medias). */
+  incompleteDays: number;
+  sundaysWorked: number;
 };
 
 export type TotalsRow = Omit<EmployeeTotals, "employeeId" | "employeeName" | "branchId">;
@@ -573,6 +686,16 @@ export function summarizeByEmployee(rows: ReportRow[]): { employees: EmployeeTot
     lunchExcessMinutes: 0,
     lostMinutes: 0,
     supplementaryMinutes: 0,
+    ordinaryMinutes: 0,
+    saturdayMinutes: 0,
+    sundayMinutes: 0,
+    holidayMinutes: 0,
+    realWorkedMinutes: 0,
+    earlyExitMinutes: 0,
+    justifiedAbsences: 0,
+    unjustifiedAbsences: 0,
+    incompleteDays: 0,
+    sundaysWorked: 0,
   });
   const add = (t: TotalsRow, r: ReportRow) => {
     // Día anulado o feriado: no cuenta para nada (ni como falta).
@@ -592,6 +715,16 @@ export function summarizeByEmployee(rows: ReportRow[]): { employees: EmployeeTot
     t.lunchExcessMinutes += excess;
     t.lostMinutes += r.lateMinutes + excess;
     t.supplementaryMinutes += r.supplementaryMinutes ?? 0;
+    t.ordinaryMinutes += r.ordinaryMinutes ?? 0;
+    t.saturdayMinutes += r.saturdayMinutes ?? 0;
+    t.sundayMinutes += r.sundayMinutes ?? 0;
+    t.holidayMinutes += r.holidayMinutes ?? 0;
+    t.realWorkedMinutes += r.realWorkedMinutes ?? 0;
+    t.earlyExitMinutes += r.earlyExitMinutes ?? 0;
+    if (r.status === "permiso") t.justifiedAbsences += 1;
+    if (r.absent) t.unjustifiedAbsences += 1;
+    if (r.entrada && r.status === "incompleto") t.incompleteDays += 1;
+    if (r.entrada && r.weekdayCategory === "domingo") t.sundaysWorked += 1;
   };
 
   const byEmployee = new Map<string, EmployeeTotals>();

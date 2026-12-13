@@ -39,7 +39,11 @@ export function nextEvent(last: AttendanceEventType | null): AttendanceEventType
  * false en un día sin almuerzo del empleado (ej. sábado) o si ENTRÓ desde la
  * hora de corte (12:30, ya viene almorzado).
  */
-export type KioskDayContext = { lunchToday: boolean };
+export type KioskDayContext = {
+  lunchToday: boolean;
+  /** Día sin almuerzo por horario (sábado, domingo, feriado…): no se muestran los botones de almuerzo. */
+  hideLunch?: boolean;
+};
 
 /** ¿Hoy puede salir al almuerzo? (día con almuerzo y no entró ya almorzado). */
 export function lunchAllowedToday(input: {
@@ -47,7 +51,10 @@ export function lunchAllowedToday(input: {
   noLunchDays: number[] | null | undefined;
   entrada: Date | null;
   cutoffTime: string | null | undefined;
+  /** Lo que dice el calendario laboral (motor de jornadas): false = ese día no hay almuerzo. */
+  scheduleLunch?: boolean;
 }): boolean {
+  if (input.scheduleLunch === false) return false;
   if ((input.noLunchDays ?? []).includes(isoWeekday(input.date))) return false;
   if (input.entrada && input.cutoffTime && input.entrada >= zonedToUtc(input.date, input.cutoffTime)) return false;
   return true;
@@ -116,7 +123,10 @@ export function kioskOptions(
   const allowed = allowedNextEvents(last, ctx);
   const needed = allowed[0]; // lo que falta marcar primero
 
-  return EVENT_ORDER.map((event, i) => {
+  const isLunch = (e: AttendanceEventType) => e === "SALIDA_ALMUERZO" || e === "REGRESO_ALMUERZO";
+  const shown = EVENT_ORDER.filter((e) => !(ctx.hideLunch && isLunch(e) && !done.has(e)));
+  return shown.map((event) => {
+    const i = EVENT_ORDER.indexOf(event);
     const base = { event, label: KIOSK_ACTION_LABEL[event], at: done.get(event) ?? null };
     if (done.has(event)) return { ...base, status: "done" as const };
     if (allowed.includes(event)) return { ...base, status: "available" as const };
