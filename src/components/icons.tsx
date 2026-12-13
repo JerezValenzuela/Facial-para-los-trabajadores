@@ -16,6 +16,12 @@ export const IconClock = ({ className = "h-5 w-5" }: P) => (
     <path d="M12 7v5l3 2" />
   </svg>
 );
+export const IconCalendar = ({ className = "h-5 w-5" }: P) => (
+  <svg {...base} className={className}>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M16 3v4M8 3v4M3 10h18" />
+  </svg>
+);
 export const IconUsers = ({ className = "h-5 w-5" }: P) => (
   <svg {...base} className={className}>
     <path d="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1" />

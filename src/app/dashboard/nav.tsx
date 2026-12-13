@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   IconBell,
+  IconCalendar,
   IconMenu,
   IconClock,
   IconSettings,
@@ -16,6 +17,7 @@ import {
 const items = [
   { href: "/dashboard", label: "Asistencia", Icon: IconClock, exact: true },
   { href: "/dashboard/empleados", label: "Empleados", Icon: IconUsers },
+  { href: "/dashboard/calendario", label: "Calendario laboral", Icon: IconCalendar },
   { href: "/dashboard/sucursales", label: "Sucursales e IPs", Icon: IconStore },
   { href: "/dashboard/intentos", label: "Intentos fallidos", Icon: IconShield },
   { href: "/dashboard/alertas", label: "Alertas", Icon: IconBell },
@@ -114,12 +116,13 @@ export function DashboardNav() {
   );
 }
 
-const mobileMain = items.slice(0, 2).concat(items[3], items[4]);
-const mobileMore = [items[2], items[5]];
+const byHref = (href: string) => items.find((i) => i.href === href)!;
+const mobileMain = ["/dashboard", "/dashboard/empleados", "/dashboard/intentos", "/dashboard/alertas"].map(byHref);
+const mobileMore = ["/dashboard/calendario", "/dashboard/sucursales", "/dashboard/configuracion"].map(byHref);
 
 /**
  * Teléfono: barra inferior para usar con el pulgar (Asistencia, Empleados, Intentos, Alertas)
- * y «Más» con Sucursales y Configuración. Respeta la barra de inicio del iPhone.
+ * y «Más» con Calendario laboral, Sucursales y Configuración. Respeta la barra de inicio del iPhone.
  */
 export function MobileNav() {
   const pathname = usePathname();
