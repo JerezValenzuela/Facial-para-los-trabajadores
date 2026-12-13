@@ -150,6 +150,20 @@ body {
     --color-sky-800: #c2e3f8;
     --color-sky-900: #c2e3f8;
 
+    /* Calendario laboral: feriados nacionales (violeta) y locales (fucsia). */
+    --color-violet-50: rgba(190, 160, 250, 0.1);
+    --color-violet-300: rgba(190, 160, 250, 0.45);
+    --color-violet-500: #b49cf5;
+    --color-violet-700: #cbb8fa;
+    --color-violet-900: #e2d7fd;
+    --color-fuchsia-50: rgba(240, 150, 220, 0.1);
+    --color-fuchsia-300: rgba(240, 150, 220, 0.45);
+    --color-fuchsia-500: #ec9bdc;
+    --color-fuchsia-900: #f8d3f0;
+    --color-sky-300: rgba(140, 200, 240, 0.45);
+    --color-sky-500: #8cc8f0;
+    --color-amber-500: #f5c46b;
+
     position: relative;
     min-height: 100vh;
     color: var(--jc-text);
@@ -1048,6 +1062,13 @@ body {
   }
   .jc-dash .jc-modal textarea {
     font-size: 16px;
+  }
+  /* Formularios largos en la hoja: Guardar/Cancelar siempre a la vista */
+  .jc-dash .jc-modal-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    background: rgba(10, 22, 28, 0.97);
   }
   /* Menú ⋯ de la tabla (en el teléfono las opciones están en la tarjeta, pero por si acaso) */
   .jc-dash .jc-menu button {

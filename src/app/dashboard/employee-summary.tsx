@@ -65,6 +65,9 @@ export function EmployeeSummaryTable({
               <th className="th text-right" title="Lunes a viernes: tiempo contable − 8 h por día (suma neta). Negativo = debe tiempo.">
                 Suplementarias
               </th>
+              <th className="th text-right" title="Horas trabajadas en sábados (acumulador propio)">Sábados</th>
+              <th className="th text-right" title="Horas trabajadas en domingos (acumulador propio)">Domingos</th>
+              <th className="th text-right" title="Horas trabajadas en feriados (acumulador propio)">Feriados</th>
               <th className="th text-right">Atraso entrada</th>
               <th className="th text-right">Exceso almuerzo</th>
               <th className="th text-right">Minutos perdidos</th>
@@ -104,6 +107,10 @@ export function EmployeeSummaryTable({
           antes del almuerzo, ni quedarse después de las {defaultExitTime}): el atraso y el exceso de almuerzo (pasada la
           tolerancia), irse antes y los permisos restan. Es la suma neta del
           período: <span className="text-emerald-700">positivo</span> = horas a favor, <span className="text-red-600">negativo</span> = debe tiempo.
+        </li>
+        <li>
+          <b>Sábados, Domingos y Feriados</b> = horas trabajadas esos días, cada una en su propio acumulador. No se suman a
+          las suplementarias de lunes a viernes ni se cuentan dos veces (un feriado en sábado va solo a Feriados).
         </li>
         <li>
           <b>Minutos perdidos</b> = atraso de entrada + exceso de almuerzo. Ya están fuera de las horas reales: son
@@ -146,6 +153,11 @@ function Cells({ t, bold }: { t: TotalsRow; bold?: boolean }) {
       >
         {formatSignedMinutes(t.supplementaryMinutes)}
       </td>
+      {[t.saturdayMinutes, t.sundayMinutes, t.holidayMinutes].map((m, i) => (
+        <td key={i} className={`td text-right whitespace-nowrap ${strong} ${m ? "" : "text-slate-400"}`}>
+          {formatMinutes(m ?? 0)}
+        </td>
+      ))}
       <td className={`td text-right whitespace-nowrap ${strong} ${t.lateMinutes ? "text-red-600" : "text-slate-400"}`}>
         {t.lateMinutes} min
       </td>
@@ -179,6 +191,9 @@ function SummaryCard({ t, title, subtitle, href, total }: { t: TotalsRow; title:
     ["Sin horas", String(t.daysWithoutHours), t.daysWithoutHours ? "text-amber-700" : undefined],
     ["Horas marcadas", formatMinutes(t.markedMinutes)],
     ["Horas asumidas", formatMinutes(t.assumedMinutes), t.assumedMinutes ? "text-amber-700" : undefined],
+    ["Sábados", formatMinutes(t.saturdayMinutes ?? 0)],
+    ["Domingos", formatMinutes(t.sundayMinutes ?? 0)],
+    ["Feriados", formatMinutes(t.holidayMinutes ?? 0)],
     ["Atraso entrada", `${t.lateMinutes} min`, t.lateMinutes ? "text-red-600" : undefined],
     ["Exceso almuerzo", `${t.lunchExcessMinutes} min`, t.lunchExcessMinutes ? "text-red-600" : undefined],
     ["Minutos perdidos", formatMinutes(t.lostMinutes), t.lostMinutes ? "text-red-600" : undefined],

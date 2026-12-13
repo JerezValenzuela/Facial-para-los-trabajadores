@@ -13,6 +13,9 @@ import {
   type ReportRow,
 } from "./calc";
 import type { ReportFilters } from "./filters";
+import type { JornadaConfig } from "./jornada";
+import { loadJornadaConfig } from "./jornada-data";
+import { applyReportFilters, reportTotals, type ReportTotals } from "./report-filter";
 
 export type ReportData = {
   rows: ReportRow[];
@@ -30,7 +33,11 @@ export type ReportData = {
   };
   /** Tolerancias con fecha de vigencia (para encabezados del dashboard y Excel). */
   tolerancePeriods: TolerancePeriod[];
-  totals: { rows: number; late: number; lunchExcess: number; incomplete: number; permissions: number };
+  totals: ReportTotals;
+  /** Calendario laboral usado (vacío si la migración aún no está aplicada). */
+  jornadaConfig: JornadaConfig;
+  /** false = migración del calendario laboral pendiente (todo se calcula como antes). */
+  calendarAvailable: boolean;
 };
 
 /**
@@ -46,7 +53,7 @@ export async function loadReport(
     .from("employees")
     .select("id, full_name, cedula, branch_id, position, entry_time, work_days, entry_times, no_lunch_days, active, created_at")
     .order("full_name");
-  if (filters.branchId) empQuery = empQuery.eq("branch_id", filters.branchId);
+  // La sucursal se filtra DESPUÉS, por la sucursal efectiva de cada jornada (calendario laboral).
   if (filters.employeeId) empQuery = empQuery.eq("id", filters.employeeId);
 
   const [{ data: settingsRow }, { data: branches }, { data: employees }, { data: allEmployees }, { data: periods }] = await Promise.all([
@@ -61,6 +68,10 @@ export async function loadReport(
     supabase.from("tolerance_periods").select("starts_on, entry_tolerance_minutes, lunch_tolerance_minutes").order("starts_on"),
   ]);
   const tolerancePeriods = periods ?? [];
+  const { config: jornadaConfig, available: calendarAvailable } = await loadJornadaConfig(supabase, {
+    from: filters.from,
+    to: filters.to,
+  });
 
   const settings = settingsRow ?? {
     entry_tolerance_minutes: DEFAULT_SETTINGS.entry_tolerance_minutes,
@@ -120,7 +131,7 @@ export async function loadReport(
     annulments = annulled ?? [];
   }
 
-  let rows = buildDailyReport({
+  const allRows = buildDailyReport({
     employees: employees ?? [],
     events,
     permissions,
@@ -138,20 +149,9 @@ export async function loadReport(
     lunchCutoffTime: settings.no_lunch_after_time,
     dayCloseTime: settings.day_close_time,
     tolerancePeriods,
+    jornadaConfig,
   });
-  if (filters.onlyIssues) {
-    rows = rows.filter(
-      (r) =>
-        r.annulment ||
-        r.flagged ||
-        r.status === "incompleto" ||
-        r.status === "sin_marcaciones" ||
-        r.permission ||
-        r.observation,
-    );
-  }
-  // Los días anulados (o feriados) se ven en la tabla, pero no cuentan en los indicadores.
-  const counted = rows.filter((r) => !r.annulment);
+  const rows = applyReportFilters(allRows, filters);
 
   return {
     rows,
@@ -160,12 +160,8 @@ export async function loadReport(
     branchName: new Map((branches ?? []).map((b) => [b.id, b.name])),
     settings,
     tolerancePeriods,
-    totals: {
-      rows: rows.length,
-      late: counted.filter((r) => r.lateMinutes > 0).length,
-      lunchExcess: counted.filter((r) => r.lunchExcessMinutes > 0).length,
-      incomplete: counted.filter((r) => r.status === "incompleto" || r.status === "sin_marcaciones").length,
-      permissions: counted.filter((r) => r.permission).length,
-    },
+    totals: reportTotals(rows),
+    jornadaConfig,
+    calendarAvailable,
   };
 }

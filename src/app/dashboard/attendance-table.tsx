@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { annulmentLabel, STATUS_LABEL, summarizeByEmployee, type ReportRow } from "@/lib/attendance/calc";
 import { formatPermission } from "@/lib/attendance/permissions";
 import { formatDateLabel, formatMinutes, formatSignedMinutes, formatTime } from "@/lib/time";
@@ -19,6 +19,9 @@ type MenuState = { row: ReportRow; top: number; left: number };
 
 const MENU_WIDTH = 272;
 
+/** Modo demostración: sin fotos, observaciones ni anulaciones (no hay datos reales que tocar). */
+const ReadOnlyContext = createContext(false);
+
 const rowKey = (employeeId: string, date: string) => `${employeeId}|${date}`;
 
 /**
@@ -30,8 +33,11 @@ export function AttendanceTable({
   rows,
   branchNames,
   lunchAllowedMinutes = 60,
+  readOnly = false,
 }: {
   rows: ReportRow[];
+  /** Solo lectura (modo demostración). */
+  readOnly?: boolean;
   branchNames: Record<string, string>;
   /** Almuerzo que se descuenta cuando no lo marcaron (se muestra con *). */
   lunchAllowedMinutes?: number;
@@ -50,7 +56,7 @@ export function AttendanceTable({
   };
 
   return (
-    <>
+    <ReadOnlyContext.Provider value={readOnly}>
       {/* Móvil: una tarjeta compacta por trabajador y día (la tabla completa sigue en escritorio). */}
       <ul className="jc-cards md:hidden" aria-label="Registros de asistencia">
         {rows.map((r) => {
@@ -59,7 +65,7 @@ export function AttendanceTable({
             <DayCard
               key={`${r.employeeId}-${r.date}`}
               r={r}
-              branch={branchNames[r.branchId] ?? "—"}
+              branch={branchNames[r.effectiveBranchId ?? r.branchId] ?? "—"}
               note={note}
               lunchAllowedMinutes={lunchAllowedMinutes}
               onOpen={() => setSelected({ employeeId: r.employeeId, date: r.date, name: r.employeeName })}
@@ -116,7 +122,7 @@ export function AttendanceTable({
             {rows.map((r) => {
               const common = {
                 r,
-                branch: branchNames[r.branchId] ?? "—",
+                branch: branchNames[r.effectiveBranchId ?? r.branchId] ?? "—",
                 note: noteOf(r),
                 onOpen: () => setSelected({ employeeId: r.employeeId, date: r.date, name: r.employeeName }),
                 onNote: () =>
@@ -164,9 +170,9 @@ export function AttendanceTable({
           }}
         />
       )}
-      {annulTarget && <AnnulModal target={annulTarget} onClose={() => setAnnulTarget(null)} />}
-      {selected && <EvidenceModal selected={selected} onClose={() => setSelected(null)} />}
-      {noteTarget && (
+      {annulTarget && !readOnly && <AnnulModal target={annulTarget} onClose={() => setAnnulTarget(null)} />}
+      {selected && !readOnly && <EvidenceModal selected={selected} onClose={() => setSelected(null)} />}
+      {noteTarget && !readOnly && (
         <ObservationModal
           target={noteTarget}
           initial={noteTarget.initial}
@@ -174,7 +180,7 @@ export function AttendanceTable({
           onSaved={(note) => setSaved((cur) => ({ ...cur, [rowKey(noteTarget.employeeId, noteTarget.date)]: note }))}
         />
       )}
-    </>
+    </ReadOnlyContext.Provider>
   );
 }
 
@@ -194,10 +200,11 @@ const hasMarksOf = (r: ReportRow) =>
 
 /** Primera celda: botón de observación + fecha (+ la observación, si hay). */
 function DateCell({ r, note, onNote, struck = false }: Pick<RowProps, "r" | "note" | "onNote"> & { struck?: boolean }) {
+  const readOnly = useContext(ReadOnlyContext);
   return (
     <td className="td text-slate-600">
       <div className="flex items-start gap-2">
-        <button
+        {!readOnly && <button
           type="button"
           onClick={(e) => {
             e.stopPropagation(); // no abre las fotos
@@ -212,9 +219,10 @@ function DateCell({ r, note, onNote, struck = false }: Pick<RowProps, "r" | "not
           }`}
         >
           {note ? "📝" : "+"}
-        </button>
+        </button>}
         <div className="min-w-0">
           <span className={`whitespace-nowrap ${struck ? "text-slate-400 line-through" : ""}`}>{formatDateLabel(r.date)}</span>
+          <DayTag r={r} />
           {note && (
             <p className="mt-0.5 line-clamp-2 w-48 text-xs whitespace-pre-line text-slate-700" title={note}>
               {note}
@@ -228,6 +236,8 @@ function DateCell({ r, note, onNote, struck = false }: Pick<RowProps, "r" | "not
 
 /** Última celda: botón ⋯ que abre el menú (anular día / feriado). */
 function MenuCell({ r, onMenu, menuOpen }: Pick<RowProps, "r" | "onMenu" | "menuOpen">) {
+  const readOnly = useContext(ReadOnlyContext);
+  if (readOnly) return <td className="td w-12" />;
   return (
     <td className="td w-12 text-center">
       <button
@@ -379,7 +389,9 @@ function dayState(r: ReportRow): { tone: "green" | "yellow" | "red" | "blue" | "
   if (r.lateMinutes > 0 && r.lunchExcessMinutes > 0) return { tone: "red", label: "Atraso y exceso" };
   if (r.lateMinutes > 0) return { tone: "red", label: "Atraso" };
   if (r.lunchExcessMinutes > 0) return { tone: "red", label: "Exceso" };
+  if (r.absent) return { tone: "red", label: "Ausencia" };
   if (r.status === "incompleto" || r.status === "sin_marcaciones") return { tone: "yellow", label: "Incompleto" };
+  if (r.earlyExitMinutes > 0) return { tone: "yellow", label: "Salida anticipada" };
   if (r.status === "en_curso") return { tone: "blue", label: "En curso" };
   if (r.status === "permiso") return { tone: "blue", label: "Permiso" };
   if (r.status === "libre") return { tone: "gray", label: "Día libre" };
@@ -399,6 +411,7 @@ function DayCard({
   onNote,
   onPick,
 }: Omit<RowProps, "onMenu" | "menuOpen"> & { onPick: (mode: AnnulMode) => void }) {
+  const readOnly = useContext(ReadOnlyContext);
   const state = dayState(r);
   const hasMarks = hasMarksOf(r);
   const struck = r.annulment ? "text-slate-400 line-through" : "";
@@ -436,6 +449,8 @@ function DayCard({
     ],
     ["Estado", r.annulment ? `${annulmentLabel(r.annulment)} · No cuenta` : STATUS_LABEL[r.status]],
   ];
+  if (r.dayCategory !== "ordinaria" || r.dayName) details.push(["Jornada", dayTagText(r) ?? "—"]);
+  if (r.earlyExitMinutes > 0) details.push(["Salida anticipada", `${r.earlyExitMinutes} min`]);
   if (r.permission && r.status !== "permiso") details.push(["Permiso", formatPermission(r.permission)]);
   if (r.annulment?.reason) details.push(["Motivo", r.annulment.reason]);
   if (r.leftAtLunch) details.push(["Nota", "Salió al almuerzo y no volvió a marcar: horas solo hasta el almuerzo"]);
@@ -448,6 +463,7 @@ function DayCard({
           <p className="truncate text-xs text-slate-500">
             {formatDateLabel(r.date)} · {branch}
           </p>
+          <DayTag r={r} />
         </div>
         <span className={`jc-state jc-state-${state.tone}`}>{state.label}</span>
       </div>
@@ -479,7 +495,7 @@ function DayCard({
       <details className="jc-card-more">
         <summary>
           <span className="jc-card-more-label">Ver detalle</span>
-          <span className="flex gap-1.5" onClick={(e) => e.preventDefault()}>
+          <span className="flex gap-1.5" onClick={(e) => e.preventDefault()} hidden={readOnly}>
             {hasMarks && (
               <button type="button" className="jc-icon-btn" onClick={onOpen} aria-label={`Ver las fotos de ${r.employeeName}`}>
                 📷
@@ -503,7 +519,7 @@ function DayCard({
             </div>
           ))}
         </dl>
-        <div className="mt-2 grid gap-2">
+        <div className="mt-2 grid gap-2" hidden={readOnly}>
           {annulMenuItems(r).map((it) => (
             <button key={it.mode} type="button" className="btn-secondary justify-start text-left" onClick={() => onPick(it.mode)}>
               <span aria-hidden>{it.icon}</span>
@@ -1076,4 +1092,26 @@ function EvidenceModal({ selected, onClose }: { selected: Selected; onClose: () 
 function supplementaryTone(minutes: number | null): string {
   if (!minutes) return "text-slate-500";
   return minutes > 0 ? "text-emerald-700" : "text-red-600";
+}
+
+/** Texto del tipo de jornada (solo cuando no es un lunes a viernes normal). */
+function dayTagText(r: ReportRow): string | null {
+  const mode = r.attendanceMode === "rotativa" ? " · rotativo" : r.attendanceMode === "seleccionado" ? " · personal seleccionado" : "";
+  if (r.dayCategory === "feriado") return `Feriado${r.dayName ? `: ${r.dayName}` : ""}${mode}`;
+  if (r.dayCategory === "especial") return `Jornada especial${r.dayName ? `: ${r.dayName}` : ""}${mode}`;
+  if (r.dayCategory === "sabado") return "Sábado";
+  if (r.dayCategory === "domingo") return `Domingo${mode}`;
+  return null;
+}
+
+/** Etiqueta pequeña bajo la fecha: Sábado, Domingo, Feriado o Jornada especial. */
+function DayTag({ r }: { r: ReportRow }) {
+  const text = dayTagText(r);
+  if (!text) return null;
+  const tone = r.dayCategory === "feriado" ? "text-violet-700" : r.dayCategory === "especial" ? "text-amber-700" : "text-sky-700";
+  return (
+    <span className={`mt-0.5 block max-w-56 truncate text-[11px] font-medium ${tone}`} title={text}>
+      {text}
+    </span>
+  );
 }
