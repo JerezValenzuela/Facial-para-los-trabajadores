@@ -45,7 +45,7 @@ export function EmployeeSummaryTable({
         />
       </ul>
       <div className="card hidden overflow-x-auto md:block">
-        <table className="min-w-full divide-y divide-slate-200">
+        <table className="jc-att min-w-full divide-y divide-slate-200">
           <thead className="bg-slate-50">
             <tr>
               <th className="th">Empleado</th>
@@ -76,7 +76,7 @@ export function EmployeeSummaryTable({
           <tbody className="divide-y divide-slate-100">
             {summary.employees.map((e) => (
               <tr key={e.employeeId} className="hover:bg-slate-50">
-                <td className="td font-medium">
+                <td className="td jc-name font-medium">
                   <Link href={detailHref(e.employeeId)} className="hover:text-brand-700 hover:underline" title="Ver sus días">
                     {e.employeeName}
                   </Link>

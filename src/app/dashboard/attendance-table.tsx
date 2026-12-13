@@ -95,22 +95,22 @@ export function AttendanceTable({
         </li>
       </ul>
       <div className="card hidden overflow-x-auto md:block">
-        <table className="min-w-full divide-y divide-slate-200">
+        <table className="jc-att min-w-full divide-y divide-slate-200">
           <thead className="sticky top-0 bg-slate-50">
             <tr>
               <th className="th">Fecha</th>
               <th className="th">Empleado</th>
-              <th className="th">Sucursal</th>
+              <th className="th jc-col-branch">Sucursal</th>
               <th className="th">Horario</th>
               <th className="th">Entrada</th>
-              <th className="th">Salida alm.</th>
+              <th className="th">Salida <span className="jc-th-br" />alm.</th>
               <th className="th">Regreso</th>
-              <th className="th">Salida final</th>
-              <th className="th">Alm. tomado</th>
-              <th className="th">Exceso alm.</th>
+              <th className="th">Salida <span className="jc-th-br" />final</th>
+              <th className="th">Alm. <span className="jc-th-br" />tomado</th>
+              <th className="th">Exceso <span className="jc-th-br" />alm.</th>
               <th className="th">Atraso</th>
-              <th className="th">Horas trab.</th>
-              <th className="th" title="Lunes a viernes: tiempo contable − 8 h. Negativo = debe tiempo.">Suplementarias</th>
+              <th className="th">Horas <span className="jc-th-br" />trab.</th>
+              <th className="th" title="Horas suplementarias. Lunes a viernes: tiempo contable − 8 h. Negativo = debe tiempo.">Horas <span className="jc-th-br" />supl.</th>
               <th className="th">Estado</th>
               <th className="th">Fotos</th>
               <th className="th w-12">
@@ -146,13 +146,15 @@ export function AttendanceTable({
           </tbody>
           <tfoot className="border-t-2 border-brand-500 bg-brand-50 font-bold">
             <tr>
-              <td className="td" colSpan={9}>
+              <td className="td whitespace-nowrap" colSpan={2}>
                 TOTAL ({rows.length} {rows.length === 1 ? "fila" : "filas"})
               </td>
+              <td className="td jc-col-branch" />
+              <td className="td" colSpan={6} />
               <td className={`td ${total.lunchExcessMinutes ? "text-red-600" : "text-slate-400"}`}>{total.lunchExcessMinutes} min</td>
               <td className={`td ${total.lateMinutes ? "text-red-600" : "text-slate-400"}`}>{total.lateMinutes} min</td>
-              <td className="td whitespace-nowrap">{formatMinutes(total.workedMinutes)}</td>
-              <td className={`td whitespace-nowrap ${supplementaryTone(total.supplementaryMinutes)}`}>
+              <td className="td jc-num whitespace-nowrap">{formatMinutes(total.workedMinutes)}</td>
+              <td className={`td jc-num whitespace-nowrap ${supplementaryTone(total.supplementaryMinutes)}`}>
                 {formatSignedMinutes(total.supplementaryMinutes)}
               </td>
               <td className="td" colSpan={3} />
@@ -221,7 +223,10 @@ function DateCell({ r, note, onNote, struck = false }: Pick<RowProps, "r" | "not
           {note ? "📝" : "+"}
         </button>}
         <div className="min-w-0">
-          <span className={`whitespace-nowrap ${struck ? "text-slate-400 line-through" : ""}`}>{formatDateLabel(r.date)}</span>
+          <span className={`jc-date whitespace-nowrap ${struck ? "text-slate-400 line-through" : ""}`} title={formatDateLabel(r.date)}>
+            {formatDateLabel(r.date).replace(/\/\d{4}$/, "")}
+            <span className="jc-year">{formatDateLabel(r.date).match(/\/\d{4}$/)?.[0]}</span>
+          </span>
           <DayTag r={r} />
           {note && (
             <p className="mt-0.5 line-clamp-2 w-48 text-xs whitespace-pre-line text-slate-700" title={note}>
@@ -279,15 +284,15 @@ function Row({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onMenu, men
       title={hasMarks ? "Ver las fotos de este día" : undefined}
     >
       <DateCell r={r} note={note} onNote={onNote} />
-      <td className="td font-medium">{r.employeeName}</td>
-      <td className="td">{branch}</td>
-      <td className="td font-mono text-slate-500">
+      <td className="td jc-name font-medium">{r.employeeName}</td>
+      <td className="td jc-col-branch">{branch}</td>
+      <td className="td jc-num font-mono text-slate-500">
         {r.dayOff ? <span className="font-sans text-xs font-semibold text-sky-700">Libre</span> : r.entryTime}
       </td>
-      <td className="td font-mono">{formatTime(r.entrada)}</td>
-      <td className="td font-mono">{formatTime(r.salidaAlmuerzo)}</td>
-      <td className="td font-mono">{formatTime(r.regresoAlmuerzo)}</td>
-      <td className="td font-mono">
+      <td className="td jc-num font-mono">{formatTime(r.entrada)}</td>
+      <td className="td jc-num font-mono">{formatTime(r.salidaAlmuerzo)}</td>
+      <td className="td jc-num font-mono">{formatTime(r.regresoAlmuerzo)}</td>
+      <td className="td jc-num font-mono">
         {r.salidaFinal ? (
           formatTime(r.salidaFinal)
         ) : r.assumedExit ? (
@@ -298,7 +303,7 @@ function Row({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onMenu, men
           "—"
         )}
       </td>
-      <td className="td">
+      <td className="td jc-num">
         {r.lunchMinutes !== null && !r.assumedLunch ? (
           formatMinutes(r.lunchMinutes)
         ) : r.assumedLunch ? (
@@ -318,19 +323,19 @@ function Row({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onMenu, men
       </td>
       <td className="td">
         {r.lunchExcessMinutes > 0 ? (
-          <span className="rounded-full border border-red-300 bg-red-100 px-2.5 py-0.5 text-[12.5px] font-semibold text-red-800">+{r.lunchExcessMinutes} min</span>
+          <span className="rounded-full border border-red-300 bg-red-100 jc-pill px-2.5 py-0.5 text-[12.5px] font-semibold text-red-800">+{r.lunchExcessMinutes} min</span>
         ) : (
           <span className="text-slate-400">0</span>
         )}
       </td>
       <td className="td">
         {r.lateMinutes > 0 ? (
-          <span className="rounded-full border border-red-300 bg-red-100 px-2.5 py-0.5 text-[12.5px] font-semibold text-red-800">+{r.lateMinutes} min</span>
+          <span className="rounded-full border border-red-300 bg-red-100 jc-pill px-2.5 py-0.5 text-[12.5px] font-semibold text-red-800">+{r.lateMinutes} min</span>
         ) : (
           <span className="text-slate-400">0</span>
         )}
       </td>
-      <td className="td font-medium whitespace-nowrap">
+      <td className="td jc-num font-medium whitespace-nowrap">
         {r.workedMinutes === null ? (
           "—"
         ) : r.leftAtLunch ? (
@@ -346,7 +351,7 @@ function Row({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onMenu, men
           formatMinutes(r.workedMinutes)
         )}
       </td>
-      <td className="td whitespace-nowrap">
+      <td className="td jc-num whitespace-nowrap">
         {r.supplementaryMinutes === null ? (
           <span className="text-slate-400">—</span>
         ) : (
@@ -377,7 +382,7 @@ function Row({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onMenu, men
           <span className="mt-1 block text-xs text-sky-700">Permiso: {formatPermission(r.permission)}</span>
         )}
       </td>
-      <td className="td">{hasMarks ? <span className="text-brand-700">📷 Ver</span> : <span className="text-slate-400">—</span>}</td>
+      <td className="td">{hasMarks ? <span className="text-brand-700" title="Ver fotos">📷<span className="jc-photo-label"> Ver</span></span> : <span className="text-slate-400">—</span>}</td>
       <MenuCell r={r} onMenu={onMenu} menuOpen={menuOpen} />
     </tr>
   );
@@ -544,7 +549,7 @@ function AnnulledRow({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onM
   if (!a) return null;
   const hasMarks = hasMarksOf(r);
   const struck = "td text-slate-400 line-through decoration-slate-400";
-  const mono = `${struck} font-mono`;
+  const mono = `${struck} jc-num font-mono`;
   const min = (n: number) => (n > 0 ? `+${n} min` : "0");
   return (
     <tr
@@ -553,8 +558,8 @@ function AnnulledRow({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onM
       title={hasMarks ? "Día anulado (no cuenta). Toca para ver las fotos" : "Día anulado (no cuenta)"}
     >
       <DateCell r={r} note={note} onNote={onNote} struck />
-      <td className={struck}>{r.employeeName}</td>
-      <td className={struck}>{branch}</td>
+      <td className={`${struck} jc-name`}>{r.employeeName}</td>
+      <td className={`${struck} jc-col-branch`}>{branch}</td>
       <td className={mono}>{r.dayOff ? "Libre" : r.entryTime}</td>
       <td className={mono}>{formatTime(r.entrada)}</td>
       <td className={mono}>{formatTime(r.salidaAlmuerzo)}</td>
@@ -569,8 +574,8 @@ function AnnulledRow({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onM
       </td>
       <td className={struck}>{min(r.lunchOngoing ? 0 : r.lunchExcessMinutes)}</td>
       <td className={struck}>{min(r.lateMinutes)}</td>
-      <td className={`${struck} whitespace-nowrap`}>{r.workedMinutes === null ? "—" : formatMinutes(r.workedMinutes)}</td>
-      <td className={`${struck} whitespace-nowrap`}>
+      <td className={`${struck} jc-num whitespace-nowrap`}>{r.workedMinutes === null ? "—" : formatMinutes(r.workedMinutes)}</td>
+      <td className={`${struck} jc-num whitespace-nowrap`}>
         {r.supplementaryMinutes === null ? "—" : formatSignedMinutes(r.supplementaryMinutes)}
       </td>
       <td className="td">
@@ -585,7 +590,7 @@ function AnnulledRow({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onM
         )}
         <span className="mt-0.5 block text-[11px] text-slate-400">No cuenta</span>
       </td>
-      <td className="td">{hasMarks ? <span className="text-brand-700">📷 Ver</span> : <span className="text-slate-400">—</span>}</td>
+      <td className="td">{hasMarks ? <span className="text-brand-700" title="Ver fotos">📷<span className="jc-photo-label"> Ver</span></span> : <span className="text-slate-400">—</span>}</td>
       <MenuCell r={r} onMenu={onMenu} menuOpen={menuOpen} />
     </tr>
   );

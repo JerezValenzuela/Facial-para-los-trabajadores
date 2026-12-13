@@ -102,7 +102,7 @@ export function DashboardNav() {
               data-href={href}
               aria-current={active ? "page" : undefined}
               onClick={() => setClicked({ href, from: pathname })}
-              className={`relative z-[1] flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-300 ${
+              className={`jc-nav-link relative z-[1] flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-300 ${
                 highlighted ? "text-[#cdf3dc]" : "text-[#e9efe9]/75 hover:bg-[#dcf0e4]/[0.06] hover:text-[#e9efe9]"
               }`}
             >

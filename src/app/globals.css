@@ -1083,3 +1083,214 @@ body {
   from { transform: translateY(40px); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   Legibilidad en computador y tablet (≥ 768 px). El teléfono no cambia.
+   Sin zoom ni transform: tamaños reales por componente.
+   ════════════════════════════════════════════════════════════════════════ */
+@media screen and (min-width: 768px) {
+  /* Menos margen lateral: la tabla usa casi todo el ancho */
+  .jc-dash .jc-shell {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  /* ── Barra superior: ~25 % más grande (escala --n según el ancho) ── */
+  .jc-dash .jc-nav {
+    --n: 1.06;
+    padding: calc(6px * var(--n));
+    gap: calc(6px * var(--n));
+  }
+  .jc-dash .jc-nav-logo {
+    width: calc(30px * var(--n));
+    height: calc(30px * var(--n));
+    font-size: calc(16px * var(--n));
+  }
+  .jc-dash .jc-nav-brand {
+    font-size: calc(13px * var(--n));
+  }
+  .jc-dash .jc-nav-sub {
+    font-size: calc(10.5px * var(--n));
+  }
+  .jc-dash .jc-nav-link {
+    height: calc(34px * var(--n));
+    padding-left: var(--np, calc(14px * var(--n)));
+    padding-right: var(--np, calc(14px * var(--n)));
+    gap: calc(6px * var(--n));
+    font-size: calc(13px * var(--n));
+  }
+  .jc-dash .jc-nav-link svg {
+    width: calc(16px * var(--n));
+    height: calc(16px * var(--n));
+  }
+  .jc-dash .jc-nav-indicator {
+    height: calc(34px * var(--n));
+  }
+  .jc-dash .jc-nav-sep {
+    height: calc(22px * var(--n));
+  }
+  .jc-dash .jc-nav-avatar {
+    width: calc(28px * var(--n));
+    height: calc(28px * var(--n));
+    font-size: calc(12px * var(--n));
+  }
+  .jc-dash .jc-nav-user {
+    font-size: calc(12.5px * var(--n));
+  }
+  .jc-dash .jc-nav-logout {
+    width: calc(32px * var(--n));
+    height: calc(32px * var(--n));
+  }
+  .jc-dash .jc-nav-logout svg {
+    width: calc(16px * var(--n));
+    height: calc(16px * var(--n));
+  }
+
+  /* ── Tabla de asistencia ── */
+  .jc-dash .jc-att {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .jc-dash .jc-att .th {
+    padding: 11px 9px;
+    font-size: 12.5px;
+    line-height: 1.25;
+    letter-spacing: 0.05em;
+    color: #ffffff;
+    vertical-align: bottom;
+  }
+  .jc-dash .jc-att .jc-th-br {
+    display: block;
+  }
+  .jc-dash .jc-att .td {
+    padding: 9px 9px;
+    font-size: 14.5px;
+    color: #eef4f0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    border-bottom: 1px solid rgba(220, 240, 228, 0.09);
+  }
+  .jc-dash .jc-att .td.text-slate-400,
+  .jc-dash .jc-att .text-slate-400 {
+    color: rgba(233, 239, 233, 0.55);
+  }
+  .jc-dash .jc-att .th:first-child,
+  .jc-dash .jc-att .td:first-child {
+    padding-left: 14px;
+  }
+  /* Cifras y horas: más grandes, peso 600, ancho fijo por dígito */
+  .jc-dash .jc-att .jc-num,
+  .jc-dash .jc-att .td.font-mono,
+  .jc-dash .jc-att td.text-right,
+  .jc-dash .jc-att td.text-center {
+    font-size: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+  }
+  .jc-dash .jc-att .jc-num .text-xs {
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+  .jc-dash .jc-att .td.font-mono.text-slate-500 {
+    color: rgba(233, 239, 233, 0.62);
+    font-weight: 500;
+  }
+  .jc-dash .jc-att .jc-name {
+    font-size: 15.5px;
+    font-weight: 600;
+    color: #ffffff;
+  }
+  .jc-dash .jc-att .jc-date {
+    font-size: 14.5px;
+    color: rgba(238, 244, 240, 0.85);
+  }
+  .jc-dash .jc-att .jc-pill {
+    font-size: 13.5px;
+    padding: 2px 9px;
+  }
+  /* Pantallas medianas: se omiten datos repetidos para que todo quepa sin barra lateral */
+  .jc-dash .jc-att .jc-year,
+  .jc-dash .jc-att .jc-photo-label {
+    display: none;
+  }
+}
+
+/* Laptops 1366–1535 px: la sucursal ya es el título de cada tabla */
+@media screen and (min-width: 768px) and (max-width: 1535.98px) {
+  .jc-dash .jc-shell {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .jc-dash .jc-att .jc-name {
+    font-size: 15px;
+  }
+  .jc-dash .jc-att .jc-pill {
+    font-size: 13px;
+    padding: 2px 7px;
+  }
+}
+
+@media screen and (min-width: 1280px) {
+  .jc-dash .jc-nav {
+    --n: 1.16;
+    --np: 8px;
+  }
+  .jc-dash .jc-att :is(.td, .th) {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+
+/* Hasta 1699 px la sucursal (que ya es el título de cada tabla) no se repite en cada fila */
+@media screen and (min-width: 768px) and (max-width: 1699.98px) {
+  .jc-dash .jc-att .jc-col-branch {
+    display: none;
+  }
+}
+
+/* Full HD y monitores grandes */
+@media screen and (min-width: 1536px) {
+  .jc-dash .jc-shell {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .jc-dash .jc-nav {
+    --n: 1.25;
+    --np: 12px;
+  }
+  .jc-dash .jc-att .th {
+    font-size: 13px;
+    padding: 12px 9px;
+  }
+  .jc-dash .jc-att .td {
+    font-size: 15px;
+    padding: 10px 9px;
+  }
+  .jc-dash .jc-att .jc-num,
+  .jc-dash .jc-att .td.font-mono,
+  .jc-dash .jc-att td.text-right,
+  .jc-dash .jc-att td.text-center {
+    font-size: 17px;
+  }
+  .jc-dash .jc-att .jc-name {
+    font-size: 16px;
+  }
+  .jc-dash .jc-att :is(.td, .th) {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+
+@media screen and (min-width: 1800px) {
+  .jc-dash .jc-att .jc-num,
+  .jc-dash .jc-att .td.font-mono,
+  .jc-dash .jc-att td.text-right,
+  .jc-dash .jc-att td.text-center {
+    font-size: 17.5px;
+  }
+  .jc-dash .jc-att .jc-year,
+  .jc-dash .jc-att .jc-photo-label {
+    display: inline;
+  }
+}
