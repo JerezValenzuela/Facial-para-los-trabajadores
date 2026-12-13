@@ -10,6 +10,7 @@ import {
   verifyLiveness,
 } from "@/lib/face/liveness";
 import { respondIdentified } from "@/lib/kiosk/identified-response";
+import { kioskExtraEmployees, kioskJornadaConfig } from "@/lib/kiosk/jornada-kiosk";
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { logError } from "@/lib/log";
@@ -94,10 +95,15 @@ export async function POST(req: Request) {
   //    del kiosco (por IP en producción; la elegida en DEV_MODE). Sin sucursal = todos.
   const query = meanDescriptor(descriptors);
   const branchId = ctx.branchId ?? ch.branch_id ?? null;
+  // Calendario laboral: también reconoce a quien tiene hoy jornada autorizada en esta
+  // sucursal (ej. un trabajador de otra sucursal que cubre el domingo). La BD revalida al marcar.
+  const jornadaConfig = await kioskJornadaConfig(db);
+  const extraIds = kioskExtraEmployees(jornadaConfig, branchId);
   const { data: matches, error: mErr } = await db.rpc("kiosk_match_face", {
     p_descriptor: JSON.stringify(query),
     p_limit: 3,
     ...(branchId ? { p_branch_id: branchId } : {}),
+    ...(extraIds.length ? { p_extra_employee_ids: extraIds } : {}),
   });
   if (mErr) {
     logError("kiosk-match", mErr);
@@ -133,6 +139,7 @@ export async function POST(req: Request) {
   }
 
   return respondIdentified({
+    jornadaConfig,
     ticketId: ch.id,
     match: under[0],
     branchId: ctx.branchId ?? ch.branch_id,

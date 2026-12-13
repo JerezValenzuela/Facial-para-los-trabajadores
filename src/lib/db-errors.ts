@@ -17,6 +17,8 @@ const KNOWN: Record<string, string> = {
   TICKET_USADO: "Esta verificación ya fue utilizada.",
   TICKET_EXPIRADO: "La verificación caducó. Vuelve a intentarlo.",
   TICKET_IP: "La verificación no corresponde a este equipo.",
+  SUCURSAL_CERRADA: "Hoy la sucursal está cerrada según el calendario laboral. Si debes trabajar, avisa al administrador.",
+  SUCURSAL_NO_AUTORIZADA: "Hoy no tienes una jornada autorizada en esta sucursal. Avisa al administrador.",
   PERMISO_YA_REGISTRADO: "Ya registraste un permiso hoy. Si necesitas cambiarlo, avisa al administrador.",
 };
 

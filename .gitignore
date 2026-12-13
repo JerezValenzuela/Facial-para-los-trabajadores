@@ -47,3 +47,7 @@ supabase/.branches/
 
 # modelos faciales (se copian desde node_modules en npm install)
 public/models/
+
+# Playwright
+/test-results/
+/playwright-report/

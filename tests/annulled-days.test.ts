@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
 import { annulmentLabel, buildDailyReport, summarizeByEmployee } from "@/lib/attendance/calc";
 import { buildAttendanceWorkbook } from "@/lib/attendance/excel";
+import { loadWorkbook, minutes, table } from "./excel-helpers";
 import type { ReportData } from "@/lib/attendance/report-data";
 
 const ec = (date: string, time: string) => new Date(`${date}T${time}-05:00`).toISOString();
@@ -129,7 +130,9 @@ describe("días anulados y feriados", () => {
         day_close_time: "18:30:00",
       },
       tolerancePeriods: [],
-      totals: { rows: rows.length, late: 0, lunchExcess: 0, incomplete: 0, permissions: 0 },
+      jornadaConfig: { branchSchedules: [], calendar: [], employeeDays: [] },
+      calendarAvailable: false,
+      totals: { rows: rows.length, late: 0, lunchExcess: 0, incomplete: 0, permissions: 0, absences: 0, earlyExits: 0 },
     };
     const buf = await buildAttendanceWorkbook(report, {
       from: "2026-11-02",
@@ -137,30 +140,26 @@ describe("días anulados y feriados", () => {
       branchId: null,
       employeeId: null,
       onlyIssues: false,
+      dayType: "todas",
+      state: "todos",
     });
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(buf as unknown as ArrayBuffer);
-    const ws = wb.getWorksheet("Asistencia")!;
-    // Fila 5 = miércoles 04 (normal); fila 6 = lunes 02 (feriado).
-    const holiday = ws.getRow(6);
-    expect(holiday.getCell(2).value).toBe("Luis Tamayo");
-    expect(holiday.getCell(18).value).toBe("Feriado: Día de los Difuntos · no cuenta");
-    expect((holiday.getCell(1).fill as ExcelJS.FillPattern).fgColor?.argb).toBe("FFF1F5F9");
-    expect(holiday.getCell(14).value).toBe(25); // el atraso se ve…
-    expect(holiday.getCell(14).font?.strike).toBe(true); // …pero tachado
-    expect(holiday.getCell(16).font?.strike).toBe(true);
+    const wb = await loadWorkbook(buf);
+    const ws = wb.getWorksheet("Marcaciones detalladas")!;
+    const t = table(ws);
+    const holiday = t.dataRows.find((r) => (t.cell(r, "Fecha").value as Date).getUTCDate() === 2)!;
+    expect(t.cell(holiday, "Trabajador").value).toBe("Luis Tamayo");
+    expect(t.cell(holiday, "Estado de asistencia").value).toBe("Feriado: Día de los Difuntos · no cuenta");
+    expect((t.cell(holiday, "Fecha").fill as ExcelJS.FillPattern).fgColor?.argb).toBe("FFF1F5F9");
+    expect(t.cell(holiday, "Minutos de atraso").value).toBe(25); // el atraso se ve…
+    expect(t.cell(holiday, "Minutos de atraso").font?.strike).toBe(true); // …pero tachado
 
-    const totalRow = ws.getRow(7);
-    expect(totalRow.getCell(14).value).toBe(0); // atraso del feriado fuera del total
-    expect(totalRow.getCell(13).value).toBe(0);
-    expect(totalRow.getCell(16).value).toBe(60); // solo el miércoles
-    const worked = totalRow.getCell(15).value as Date;
-    expect([worked.getUTCHours(), worked.getUTCMinutes()]).toEqual([9, 0]);
+    const totalRow = t.dataRows.at(-1)!;
+    expect(t.cell(totalRow, "Minutos de atraso").value).toBe(0); // atraso del feriado fuera del total
+    expect(t.cell(totalRow, "Suplementarias (min)").value).toBe(60); // solo el miércoles
+    expect(minutes(t.cell(totalRow, "Tiempo contable").value)).toBe(540);
 
-    const summary = wb.getWorksheet("Resumen por empleado")!;
-    const headers = (summary.getRow(1).values as unknown[]).slice(1);
-    const c = (name: string) => headers.indexOf(name) + 1;
-    expect(summary.getRow(2).getCell(c("Días trabajados")).value).toBe(1);
-    expect(summary.getRow(2).getCell(c("Atraso entrada (min)")).value).toBe(0);
+    const summary = table(wb.getWorksheet("Resumen general")!);
+    expect(summary.cell(summary.dataRows[0], "Días trabajados").value).toBe(1);
+    expect(summary.cell(summary.dataRows[0], "Minutos de atraso").value).toBe(0);
   });
 });

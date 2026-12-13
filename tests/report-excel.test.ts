@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import ExcelJS from "exceljs";
+import { loadWorkbook, minutes, table } from "./excel-helpers";
 import { attachmentDisposition, buildAttendanceWorkbook, excelFileName } from "@/lib/attendance/excel";
 import { buildDailyReport } from "@/lib/attendance/calc";
 import { lastMonthRange, parseReportFilters, thisMonthRange, type ReportFilters } from "@/lib/attendance/filters";
@@ -26,13 +26,23 @@ describe("filtros del reporte", () => {
     expect(lastMonthRange("2026-03-01")).toEqual({ from: "2026-02-01", to: "2026-02-28" });
     expect(lastMonthRange("2028-03-10")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
   });
+  it("selectores Mes y Año (el Excel admite un año completo)", () => {
+    expect(parseReportFilters({ mes: "2026-12" }, now)).toMatchObject({ from: "2026-12-01", to: "2026-12-31" });
+    expect(parseReportFilters({ mes: "2027-02" }, now)).toMatchObject({ from: "2027-02-01", to: "2027-02-28" });
+    expect(parseReportFilters({ anio: "2027" }, now, { maxDays: 366 })).toMatchObject({ from: "2027-01-01", to: "2027-12-31" });
+    expect(parseReportFilters({ mes: "2026-13" }, now)).toMatchObject({ from: "2026-10-05", to: "2026-10-05" });
+  });
+  it("tipo de jornada y estado: solo valores conocidos", () => {
+    expect(parseReportFilters({ jornada: "sabado", estado: "ausencias" }, now)).toMatchObject({ dayType: "sabado", state: "ausencias" });
+    expect(parseReportFilters({ jornada: "x", estado: "<script>" }, now)).toMatchObject({ dayType: "todas", state: "todos" });
+  });
   it("ignora identificadores inválidos (evita inyección en filtros)", () => {
     expect(parseReportFilters({ sucursal: "' or 1=1 --", empleado: "x" }, now)).toMatchObject({ branchId: null, employeeId: null });
   });
 });
 
-describe("exportación a Excel", () => {
-  it("genera filas rojas, amarillas, formatos de hora y resumen", async () => {
+describe("exportación a Excel (formato de la hoja detallada)", () => {
+  it("filas rojas y amarillas, horas reales de Excel, foto y observaciones", async () => {
     const rows = buildDailyReport({
       employees: [
         { id: "e1", full_name: "Ana Pérez", cedula: "1712345675", branch_id: "b1", position: "Cajera", entry_time: "08:00:00", work_days: [1, 2, 3, 4, 5, 6], entry_times: {}, active: true, created_at: "2026-01-01T00:00:00Z" },
@@ -44,7 +54,7 @@ describe("exportación a Excel", () => {
         { employee_id: "e1", event_type: "SALIDA_FINAL", occurred_at: ec("2026-10-01", "17:00:00"), work_date: "2026-10-01", branch_id: "b1" },
         { employee_id: "e1", event_type: "ENTRADA", occurred_at: ec("2026-10-02", "07:55:00"), work_date: "2026-10-02", branch_id: "b1" },
       ],
-      observations: [{ employee_id: "e1", work_date: "2026-10-01", note: "Llegó tarde porque falló el bus" }],
+      observations: [{ employee_id: "e1", work_date: "2026-10-01", note: "=HYPERLINK(\"http://x\")" }],
       from: "2026-10-01",
       to: "2026-10-02",
       today: "2026-10-05",
@@ -59,136 +69,93 @@ describe("exportación a Excel", () => {
       branchName: new Map([["b1", "Pucará"]]),
       settings: { entry_tolerance_minutes: 7, lunch_allowed_minutes: 60, lunch_tolerance_minutes: 0, default_exit_time: "17:00:00", half_day_exit_time: "13:00:00", no_lunch_after_time: "12:30:00", day_close_time: "18:30:00" },
       tolerancePeriods: [],
-      totals: { rows: rows.length, late: 1, lunchExcess: 1, incomplete: 1, permissions: 0 },
+      jornadaConfig: { branchSchedules: [], calendar: [], employeeDays: [] },
+      calendarAvailable: false,
+      totals: { rows: rows.length, late: 1, lunchExcess: 1, incomplete: 1, permissions: 0, absences: 0, earlyExits: 0 },
     };
     const jpeg = Buffer.from(
       "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=",
       "base64",
     );
-    expect(rows.find((r) => r.date === "2026-10-01")?.photoPath).toBe("eventos/2026-10-01/entrada.jpg");
     const buf = await buildAttendanceWorkbook(
       report,
-      { from: "2026-10-01", to: "2026-10-02", branchId: null, employeeId: null, onlyIssues: false },
+      { from: "2026-10-01", to: "2026-10-02", branchId: null, employeeId: null, onlyIssues: false, dayType: "todas", state: "todos" },
       new Map([["eventos/2026-10-01/entrada.jpg", jpeg]]),
-      { openSummary: true },
+      { openSummary: false },
     );
-
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(buf as unknown as ArrayBuffer);
-    const ws = wb.getWorksheet("Asistencia")!;
-    expect(ws.getCell("A1").value).toBe("JerezCons — Reporte de asistencia");
-    expect(ws.getRow(4).getCell(2).value).toBe("Empleado");
-
-    // Fila 5 = 2026-10-02 (incompleto, amarilla); fila 6 = 2026-10-01 (atraso + exceso, roja)
-    const yellow = ws.getRow(5);
-    const red = ws.getRow(6);
-    expect(ws.getRow(4).getCell(16).value).toBe("Horas suplementarias (min)");
-    expect(ws.getRow(4).getCell(17).value).toBe("Permiso");
-    expect(ws.getRow(4).getCell(18).value).toBe("Estado");
-    expect(ws.getRow(4).getCell(19).value).toBe("Foto");
-    expect(ws.getRow(4).getCell(20).value).toBe("Observaciones");
-    expect(red.getCell(20).value).toBe("Llegó tarde porque falló el bus");
-    expect(red.getCell(20).alignment?.wrapText).toBe(true);
-    expect(yellow.getCell(20).value ?? null).toBeNull();
-    // Suplementarias del jueves 01: entra 08:20 (13 de atraso con 7 de tolerancia → cuenta desde 08:13),
-    // almuerzo 70 min, sale 17:00 → 8 h 47 − 70 min = 7 h 37 → −23 min: debe el atraso (13) y el exceso (10).
-    expect(red.getCell(16).value).toBe(-23);
-    expect(red.getCell(16).numFmt).toBe('+0" min";-0" min";0" min"');
-    expect(yellow.getCell(16).value ?? null).toBeNull(); // viernes 02 sin horas calculables
-    expect(ws.getRow(4).getCell(11).value).toBe("Almuerzo permitido");
-    expect(ws.getRow(4).getCell(12).value).toBe("Almuerzo tomado");
-    expect(yellow.getCell(18).value).toBe("Incompleto");
-    expect((yellow.getCell(1).fill as ExcelJS.FillPattern).fgColor?.argb).toBe("FFFEF3C7");
-    expect((red.getCell(1).fill as ExcelJS.FillPattern).fgColor?.argb).toBe("FFFDE2E2");
-    expect(red.getCell(13).value).toBe(10); // exceso de almuerzo
-    expect(red.getCell(14).value).toBe(13); // atraso
-    expect(red.getCell(14).font?.color?.argb).toBe("FFB91C1C");
-    const permitido = red.getCell(11).value as Date; // 1:00 (una hora)
-    expect([permitido.getUTCHours(), permitido.getUTCMinutes()]).toEqual([1, 0]);
-    expect(red.getCell(7).numFmt).toBe("hh:mm");
-    // exceljs devuelve las celdas con formato de hora como fecha sobre la época de Excel (1899-12-30).
-    const entrada = red.getCell(7).value as Date;
-    expect([entrada.getUTCHours(), entrada.getUTCMinutes()]).toEqual([8, 20]); // 08:20 hora local de Ecuador
-    expect(red.getCell(15).numFmt).toBe("[h]:mm");
-
-    // Foto incrustada al lado del Estado, en la fila roja (6); la amarilla no tiene foto.
+    const wb = await loadWorkbook(buf);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["Resumen general", "Marcaciones detalladas", "Horas suplementarias", "Sábados", "Domingos", "Feriados"]);
+    expect(wb.views[0]?.activeTab).toBe(1);
+    const ws = wb.getWorksheet("Marcaciones detalladas")!;
+    expect(ws.getCell("A1").value).toBe("JerezCons");
+    const t = table(ws);
+    const red = t.dataRows.find((r) => (t.cell(r, "Fecha").value as Date).getUTCDate() === 1)!;
+    const yellow = t.dataRows.find((r) => (t.cell(r, "Fecha").value as Date).getUTCDate() === 2)!;
+    expect(t.cell(red, "Trabajador").value).toBe("Ana Pérez");
+    expect(t.cell(red, "Día de la semana").value).toBe("Jueves");
+    // Observación que parece fórmula: se guarda como texto con ' delante (no se ejecuta).
+    expect(t.cell(red, "Observaciones").value).toBe("'=HYPERLINK(\"http://x\")");
+    expect(t.cell(red, "Minutos de atraso").value).toBe(13);
+    expect(t.cell(red, "Horas suplementarias").value).toBe("-0:23");
+    expect(t.cell(red, "Suplementarias (min)").value).toBe(-23);
+    const entrada = t.cell(red, "Entrada real").value as Date;
+    expect([entrada.getUTCHours(), entrada.getUTCMinutes()]).toEqual([8, 20]);
+    expect(t.cell(red, "Entrada real").numFmt).toBe("hh:mm");
+    expect(t.cell(red, "Tiempo contable").numFmt).toBe("[h]:mm");
+    expect((t.cell(red, "Fecha").fill as { fgColor?: { argb?: string } }).fgColor?.argb).toBe("FFFDE2E2");
+    expect((t.cell(yellow, "Fecha").fill as { fgColor?: { argb?: string } }).fgColor?.argb).toBe("FFFEF3C7");
+    expect(t.cell(yellow, "Salida real").value ?? null).toBeNull(); // no se inventa la salida
+    expect(String(t.cell(yellow, "Estado de asistencia").value)).toMatch(/^Incompleto/);
     const images = ws.getImages();
     expect(images).toHaveLength(1);
-    expect(Math.floor(images[0].range.tl.nativeCol)).toBe(18);
-    expect(Math.floor(images[0].range.tl.nativeRow)).toBe(5);
-    expect(red.height).toBeGreaterThan(40);
-
-    // Fila TOTAL al final de la hoja diaria (fila 7 = 5 + 2 filas): horas, excesos y atrasos sumados.
-    const totalRow = ws.getRow(7);
-    expect(totalRow.getCell(2).value).toBe("TOTAL (2 filas)");
-    expect(totalRow.getCell(13).value).toBe(10);
-    expect(totalRow.getCell(14).value).toBe(13);
-    expect(totalRow.getCell(16).value).toBe(-23); // suplementarias sumadas
-    expect(totalRow.getCell(17).value).toBe("−23 min"); // y en horas, al lado
-    const totalWorked = totalRow.getCell(15).value as Date; // 08:20→17:00 menos 70 min de almuerzo = 7 h 30
-    expect([totalWorked.getUTCHours(), totalWorked.getUTCMinutes()]).toEqual([7, 30]);
-
-    // Hoja de resumen: una fila por empleado + TOTAL, y el archivo se abre en ella.
-    const summary = wb.getWorksheet("Resumen por empleado")!;
-    const headers = (summary.getRow(1).values as unknown[]).slice(1);
-    const c = (name: string) => headers.indexOf(name) + 1;
-    expect(summary.getRow(2).getCell(1).value).toBe("Ana Pérez");
-    expect(summary.getRow(2).getCell(c("Días trabajados")).value).toBe(2);
-    expect(summary.getRow(2).getCell(c("Atraso entrada (min)")).value).toBe(13);
-    expect(summary.getRow(2).getCell(c("Exceso almuerzo (min)")).value).toBe(10);
-    expect(summary.getRow(2).getCell(c("Minutos perdidos (total)")).value).toBe(23);
-    expect(summary.getRow(2).getCell(c("Días sin horas (revisar)")).value).toBe(1); // el 02 solo tiene entrada
-    expect(summary.getRow(2).getCell(c("Suplementarias (min)")).value).toBe(-23);
-    expect(summary.getRow(2).getCell(c("Suplementarias (horas)")).value).toBe("−23 min");
-    expect(summary.getRow(3).getCell(1).value).toBe("TOTAL");
-    expect(wb.views[0]?.activeTab).toBe(1);
+    expect(Math.floor(images[0].range.tl.nativeCol)).toBe(t.col("Foto") - 1);
+    expect(ws.autoFilter).toBeTruthy();
+    expect(ws.views[0]).toMatchObject({ state: "frozen", ySplit: 5 });
+    // Totales = dashboard.
+    const totalRow = t.dataRows.at(-1)!;
+    expect(t.cell(totalRow, "Trabajador").value).toBe("TOTAL (2 filas)");
+    expect(t.cell(totalRow, "Suplementarias (min)").value).toBe(-23);
+    expect(minutes(t.cell(totalRow, "Tiempo contable").value)).toBe(450);
   });
 });
 
 describe("nombre del Excel al descargar", () => {
   const LUIS = "11111111-1111-4111-8111-111111111111";
-  const ANDRES = "22222222-2222-4222-8222-222222222222";
   const PEDRO = "33333333-3333-4333-8333-333333333333";
   const report = {
     employees: [
       { id: LUIS, full_name: "Luis Tamayo", branch_id: "b1", active: true },
-      { id: ANDRES, full_name: "Andrés Martínez", branch_id: "b1", active: true },
       { id: PEDRO, full_name: 'Pedro: "El Rápido"', branch_id: "b1", active: false },
     ],
     branchName: new Map([["b1", "Pucará"]]),
   };
   const f = (over: Partial<ReportFilters>): ReportFilters => ({
-    from: "2026-10-01",
-    to: "2026-10-30",
+    from: "2026-12-01",
+    to: "2026-12-31",
     branchId: null,
     employeeId: null,
     onlyIssues: false,
+    dayType: "todas",
+    state: "todos",
     ...over,
   });
 
-  it("con un empleado: su nombre y desde / hasta qué fecha", () => {
-    expect(excelFileName(report, f({ employeeId: LUIS }))).toBe("Luis Tamayo desde 01-10-2026 hasta 30-10-2026.xlsx");
-    expect(excelFileName(report, f({ employeeId: ANDRES }))).toBe("Andrés Martínez desde 01-10-2026 hasta 30-10-2026.xlsx");
+  it("mes completo: JerezCons_Asistencia_Diciembre_2026.xlsx", () => {
+    expect(excelFileName(report, f({}))).toBe("JerezCons_Asistencia_Diciembre_2026.xlsx");
+    expect(excelFileName(report, f({ from: "2027-01-01", to: "2027-12-31" }))).toBe("JerezCons_Asistencia_2027.xlsx");
   });
 
-  it("sin empleado: todos (o todos los de la sucursal); un solo día lleva solo esa fecha", () => {
-    expect(excelFileName(report, f({}))).toBe("Todos los empleados desde 01-10-2026 hasta 30-10-2026.xlsx");
-    expect(excelFileName(report, f({ branchId: "b1", from: "2026-10-30", to: "2026-10-30" }))).toBe(
-      "Todos los empleados de Pucará 30-10-2026.xlsx",
-    );
-  });
-
-  it("aclara cuando trae solo novedades y quita caracteres que Windows no acepta", () => {
-    expect(excelFileName(report, f({ employeeId: LUIS, onlyIssues: true }))).toBe(
-      "Luis Tamayo desde 01-10-2026 hasta 30-10-2026 (solo novedades).xlsx",
-    );
-    expect(excelFileName(report, f({ employeeId: PEDRO }))).toBe("Pedro El Rápido desde 01-10-2026 hasta 30-10-2026.xlsx");
+  it("rango, un día, sucursal, trabajador y tipo de jornada", () => {
+    expect(excelFileName(report, f({ from: "2026-12-01", to: "2026-12-13" }))).toBe("JerezCons_Asistencia_01-12-2026_al_13-12-2026.xlsx");
+    expect(excelFileName(report, f({ from: "2026-12-13", to: "2026-12-13", branchId: "b1" }))).toBe("JerezCons_Asistencia_13-12-2026_Pucará.xlsx");
+    expect(excelFileName(report, f({ employeeId: LUIS, dayType: "sabado" }))).toBe("JerezCons_Asistencia_Diciembre_2026_Luis_Tamayo_Sábados.xlsx");
+    expect(excelFileName(report, f({ employeeId: PEDRO, onlyIssues: true }))).toBe("JerezCons_Asistencia_Diciembre_2026_Pedro_El_Rápido_solo_novedades.xlsx");
   });
 
   it("la descarga conserva tildes y ñ (y deja una copia sin tildes)", () => {
-    expect(attachmentDisposition("Andrés Muñoz desde 01-10-2026 hasta 30-10-2026 (solo novedades).xlsx")).toBe(
-      'attachment; filename="Andres Munoz desde 01-10-2026 hasta 30-10-2026 (solo novedades).xlsx"; ' +
-        "filename*=UTF-8''Andr%C3%A9s%20Mu%C3%B1oz%20desde%2001-10-2026%20hasta%2030-10-2026%20%28solo%20novedades%29.xlsx",
+    expect(attachmentDisposition("JerezCons_Asistencia_Diciembre_2026_Pucará.xlsx")).toBe(
+      'attachment; filename="JerezCons_Asistencia_Diciembre_2026_Pucara.xlsx"; ' +
+        "filename*=UTF-8''JerezCons_Asistencia_Diciembre_2026_Pucar%C3%A1.xlsx",
     );
   });
 });

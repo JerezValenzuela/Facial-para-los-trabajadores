@@ -1,6 +1,14 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import {
+  DAY_TYPE_FILTER_LABEL,
+  DAY_TYPE_FILTERS,
+  STATE_FILTER_LABEL,
+  STATE_FILTERS,
+  type DayTypeFilter,
+  type StateFilter,
+} from "@/lib/attendance/filters";
 
 type Props = {
   view: "lista" | "resumen";
@@ -9,6 +17,8 @@ type Props = {
   branchId: string;
   employeeId: string;
   onlyIssues: boolean;
+  dayType?: DayTypeFilter;
+  state?: StateFilter;
   branches: { id: string; name: string }[];
   employees: { id: string; full_name: string; branch_id: string; active: boolean }[];
   children?: ReactNode;
@@ -33,7 +43,7 @@ export function FiltersForm(props: Props) {
     <form
       ref={formRef}
       method="get"
-      className="card jc-filters mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[auto_auto_1fr_1fr_auto] lg:items-end"
+      className="card jc-filters mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end xl:grid-cols-[auto_auto_1fr_1fr_1fr_1fr_auto]"
     >
       {props.view === "resumen" && <input type="hidden" name="vista" value="resumen" />}
       <button
@@ -48,6 +58,8 @@ export function FiltersForm(props: Props) {
           <span className="block truncate text-[14px] text-slate-900">
             {sameDay ? fmt(props.from) : `${fmt(props.from)} – ${fmt(props.to)}`} · {branchLabel}
             {employeeLabel ? ` · ${employeeLabel}` : ""}
+            {props.dayType && props.dayType !== "todas" ? ` · ${DAY_TYPE_FILTER_LABEL[props.dayType]}` : ""}
+            {props.state && props.state !== "todos" ? ` · ${STATE_FILTER_LABEL[props.state]}` : ""}
             {props.onlyIssues ? " · Solo novedades" : ""}
           </span>
         </span>
@@ -102,6 +114,22 @@ export function FiltersForm(props: Props) {
               {e.full_name}
               {e.active ? "" : " (inactivo)"}
             </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label className="label" htmlFor="jornada">Tipo de jornada</label>
+        <select id="jornada" name="jornada" defaultValue={props.dayType ?? "todas"} className="input" onChange={submit}>
+          {DAY_TYPE_FILTERS.map((d) => (
+            <option key={d} value={d}>{DAY_TYPE_FILTER_LABEL[d]}</option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label className="label" htmlFor="estado">Estado</label>
+        <select id="estado" name="estado" defaultValue={props.state ?? "todos"} className="input" onChange={submit}>
+          {STATE_FILTERS.map((d) => (
+            <option key={d} value={d}>{STATE_FILTER_LABEL[d]}</option>
           ))}
         </select>
       </div>
