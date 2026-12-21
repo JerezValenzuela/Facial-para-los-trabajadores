@@ -8,7 +8,8 @@ import { logError } from "@/lib/log";
 
 /**
  * Limpieza diaria (pg_cron, una vez al día):
- *  - Borra miniaturas de evidencia más antiguas que la retención configurada.
+ *  - Si la limpieza de fotos está activada en Configuración, borra las miniaturas
+ *    más antiguas que la retención configurada.
  *  - Borra retos del kiosco y contadores de rate limit viejos.
  */
 async function handle(req: Request) {
@@ -18,8 +19,9 @@ async function handle(req: Request) {
   const cutoff = addDays(todayInTz(), -settings.evidence_retention_days);
   const storage = db.storage.from(EVIDENCE_BUCKET);
 
+  const cleanPhotos = settings.evidence_cleanup_enabled;
   let removed = 0;
-  for (const kind of ["eventos", "intentos"]) {
+  for (const kind of cleanPhotos ? ["eventos", "intentos"] : []) {
     const { data: folders, error } = await storage.list(kind, { limit: 1000 });
     if (error) {
       logError("limpieza-list", error);
@@ -39,11 +41,11 @@ async function handle(req: Request) {
   }
 
   const { data: db_result, error } = await db.rpc("cleanup_kiosk_data", {
-    p_evidence_before: zonedToUtc(cutoff, "00:00").toISOString(),
+    p_evidence_before: cleanPhotos ? zonedToUtc(cutoff, "00:00").toISOString() : undefined,
   });
   if (error) logError("limpieza-db", error);
 
-  return NextResponse.json({ ok: !error, corte: cutoff, miniaturas_borradas: removed, base_de_datos: db_result ?? null });
+  return NextResponse.json({ ok: !error, limpieza_fotos: cleanPhotos, corte: cutoff, miniaturas_borradas: removed, base_de_datos: db_result ?? null });
 }
 
 export const GET = handle;

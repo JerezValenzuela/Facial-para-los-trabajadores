@@ -673,6 +673,7 @@ export type Database = {
           day_close_time: string
           default_exit_time: string
           entry_tolerance_minutes: number
+          evidence_cleanup_enabled: boolean
           evidence_enabled: boolean
           evidence_retention_days: number
           face_match_threshold: number
@@ -697,6 +698,7 @@ export type Database = {
           day_close_time?: string
           default_exit_time?: string
           entry_tolerance_minutes?: number
+          evidence_cleanup_enabled?: boolean
           evidence_enabled?: boolean
           evidence_retention_days?: number
           face_match_threshold?: number
@@ -721,6 +723,7 @@ export type Database = {
           day_close_time?: string
           default_exit_time?: string
           entry_tolerance_minutes?: number
+          evidence_cleanup_enabled?: boolean
           evidence_enabled?: boolean
           evidence_retention_days?: number
           face_match_threshold?: number

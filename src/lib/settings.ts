@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cooldown_seconds: 60,
   liveness_steps: 2,
   evidence_enabled: true,
+  evidence_cleanup_enabled: true,
   evidence_retention_days: 90,
   work_days: [1, 2, 3, 4, 5, 6],
   alert_lunch_excess: true,

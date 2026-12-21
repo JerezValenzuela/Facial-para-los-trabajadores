@@ -97,6 +97,7 @@ vi.mock("@/lib/settings", () => ({
     face_match_threshold: 0.5,
     cooldown_seconds: 60,
     evidence_enabled: false,
+    evidence_cleanup_enabled: true,
     no_lunch_after_time: "12:30:00",
   }),
 }));

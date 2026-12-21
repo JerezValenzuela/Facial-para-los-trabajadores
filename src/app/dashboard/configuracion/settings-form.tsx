@@ -20,6 +20,7 @@ export type SettingsValues = {
   cooldown_seconds: number;
   liveness_steps: number;
   evidence_enabled: boolean;
+  evidence_cleanup_enabled: boolean;
   evidence_retention_days: number;
   work_days: number[];
   alert_lunch_excess: boolean;
@@ -186,8 +187,20 @@ export function SettingsForm({ values }: { values: SettingsValues }) {
 
       <Section title="Evidencia (miniaturas)" description="Foto pequeña (160×160) guardada en almacenamiento privado al marcar o al fallar un intento.">
         <Toggle name="evidence_enabled" label="Guardar miniatura de cada marcación" checked={values.evidence_enabled} />
-        <NumberField name="evidence_retention_days" label="Retención (días)" value={values.evidence_retention_days} min={1} max={730}
-          help="La limpieza automática borra las miniaturas más antiguas." error={fe?.evidence_retention_days} />
+      </Section>
+
+      <Section
+        title="Limpieza automática de fotos"
+        description="Para liberar espacio. Cada día a las 03:15 se borran las fotos de marcaciones e intentos fallidos más antiguas que los días indicados. Nunca se borran los registros de asistencia, las horas ni los rostros de los empleados."
+      >
+        <Toggle
+          name="evidence_cleanup_enabled"
+          label="Activar limpieza automática"
+          help="Apagada: las fotos se guardan para siempre."
+          checked={values.evidence_cleanup_enabled}
+        />
+        <NumberField name="evidence_retention_days" label="Borrar fotos con más de (días)" value={values.evidence_retention_days} min={1} max={730}
+          help="Ej.: 90 = se guardan unos 3 meses. Mínimo 1, máximo 730 (2 años)." error={fe?.evidence_retention_days} />
       </Section>
 
       <Section title="Alertas" description="Se registran siempre; se envían solo con ALERTS_ENABLED=true.">

@@ -78,7 +78,7 @@ async function loadConfig() {
 
 describe("migración del calendario laboral (PGlite)", () => {
   it("se aplican las 20 migraciones del proyecto en orden", () => {
-    expect(migrationFiles().at(-1)).toBe(NEW);
+    expect(migrationFiles()).toContain(NEW);
     expect(migrationFiles().length).toBeGreaterThanOrEqual(20);
   });
 

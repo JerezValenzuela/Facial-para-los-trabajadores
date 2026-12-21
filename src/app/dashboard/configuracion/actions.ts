@@ -25,6 +25,7 @@ export async function updateSettingsAction(_prev: ActionResult, formData: FormDa
       cooldown_seconds: formData.get("cooldown_seconds"),
       liveness_steps: formData.get("liveness_steps"),
       evidence_enabled: formData.get("evidence_enabled") === "on",
+      evidence_cleanup_enabled: formData.get("evidence_cleanup_enabled") === "on",
       evidence_retention_days: formData.get("evidence_retention_days"),
       work_days: formData.getAll("work_days").map(String),
       alert_lunch_excess: formData.get("alert_lunch_excess") === "on",

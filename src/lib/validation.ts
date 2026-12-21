@@ -173,6 +173,7 @@ export const settingsSchema = z.object({
   cooldown_seconds: z.coerce.number().int().min(10).max(3600),
   liveness_steps: z.coerce.number().int().min(1).max(3),
   evidence_enabled: z.boolean(),
+  evidence_cleanup_enabled: z.boolean(),
   evidence_retention_days: z.coerce.number().int().min(1).max(730),
   work_days: z.array(z.coerce.number().int().min(1).max(7)).min(1, "Elige al menos un día laborable."),
   alert_lunch_excess: z.boolean(),
