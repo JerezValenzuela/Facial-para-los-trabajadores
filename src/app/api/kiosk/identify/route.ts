@@ -5,12 +5,13 @@ import {
   LIVENESS_STEPS,
   SAME_PERSON_MAX_DISTANCE,
   maxPairwiseDistance,
-  meanDescriptor,
   traceStats,
   verifyLiveness,
 } from "@/lib/face/liveness";
 import { respondIdentified } from "@/lib/kiosk/identified-response";
 import { kioskExtraEmployees, kioskJornadaConfig } from "@/lib/kiosk/jornada-kiosk";
+import { respondAmbiguous } from "@/lib/kiosk/pin-session";
+import { recognizeFace } from "@/lib/kiosk/recognize";
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { logError } from "@/lib/log";
@@ -21,7 +22,8 @@ import { logError } from "@/lib/log";
  *  2. Re-verifica la traza de liveness contra los pasos que el servidor eligió.
  *  3. Comprueba que sea la misma persona durante todo el reto.
  *  4. Compara el descriptor en Postgres (pgvector) con el umbral configurado:
- *     0 coincidencias = desconocido; 2+ = ambigüedad (rechazo).
+ *     0 coincidencias = desconocido; 2+ = ambigüedad (nunca se elige a nadie: se rechaza o,
+ *     si alguno de los candidatos tiene PIN de respaldo, se le pide confirmarlo).
  *  5. Devuelve el siguiente evento válido y un ticket para confirmar.
  */
 export async function POST(req: Request) {
@@ -93,27 +95,21 @@ export async function POST(req: Request) {
 
   // 4) Comparación facial dentro de Postgres, SOLO entre los empleados de la sucursal
   //    del kiosco (por IP en producción; la elegida en DEV_MODE). Sin sucursal = todos.
-  const query = meanDescriptor(descriptors);
   const branchId = ctx.branchId ?? ch.branch_id ?? null;
   // Calendario laboral: también reconoce a quien tiene hoy jornada autorizada en esta
   // sucursal (ej. un trabajador de otra sucursal que cubre el domingo). La BD revalida al marcar.
   const jornadaConfig = await kioskJornadaConfig(db);
-  const extraIds = kioskExtraEmployees(jornadaConfig, branchId);
-  const { data: matches, error: mErr } = await db.rpc("kiosk_match_face", {
-    p_descriptor: JSON.stringify(query),
-    p_limit: 3,
-    ...(branchId ? { p_branch_id: branchId } : {}),
-    ...(extraIds.length ? { p_extra_employee_ids: extraIds } : {}),
-  });
-  if (mErr) {
-    logError("kiosk-match", mErr);
-    return kioskError(503, "servicio", "Servicio no disponible. Intenta en un momento.");
-  }
   const threshold = settings.face_match_threshold;
-  const best = matches?.[0];
-  const under = (matches ?? []).filter((m) => m.distance < threshold);
+  const decision = await recognizeFace(db, {
+    descriptors,
+    branchId,
+    extraEmployeeIds: kioskExtraEmployees(jornadaConfig, branchId),
+    threshold,
+  });
+  if (!decision) return kioskError(503, "servicio", "Servicio no disponible. Intenta en un momento.");
 
-  if (under.length === 0) {
+  if (decision.kind === "unknown") {
+    const best = decision.best;
     await logFailedAttempt({
       ...base,
       reason: "cara_desconocida",
@@ -127,21 +123,21 @@ export async function POST(req: Request) {
       "No te reconocimos. Acércate, mejora la luz e intenta otra vez. Si eres nuevo, pide al administrador que registre tu rostro.",
     );
   }
-  if (under.length > 1) {
+  if (decision.kind === "ambiguous") {
     await logFailedAttempt({
       ...base,
       reason: "ambiguedad",
       thumbnail,
-      distance: under[0].distance,
-      details: { umbral: threshold, distancias: under.map((m) => Number(m.distance.toFixed(3))) },
+      distance: decision.candidates[0].distance,
+      details: { umbral: threshold, distancias: decision.candidates.map((m) => Number(m.distance.toFixed(3))) },
     });
-    return kioskError(409, "ambiguo", "No pudimos identificarte con certeza. Intenta de nuevo con mejor iluminación.");
+    return respondAmbiguous({ ctx, challengeId: ch.id, branchId, decision, descriptors });
   }
 
   return respondIdentified({
     jornadaConfig,
     ticketId: ch.id,
-    match: under[0],
+    match: decision.match,
     branchId: ctx.branchId ?? ch.branch_id,
     settings,
     thumbnail,

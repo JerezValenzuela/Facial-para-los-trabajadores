@@ -18,6 +18,12 @@ const schema = z.object({
   SUPABASE_SECRET_KEY: z.string().startsWith("sb_secret_"),
   DEV_MODE: bool,
   CRON_SECRET: z.string().min(32),
+  /**
+   * Clave secreta del PIN de respaldo (mínimo 32 caracteres). OPCIONAL: sin ella el PIN
+   * queda apagado y todo lo demás funciona igual. Si se cambia, los PIN ya creados dejan
+   * de servir y hay que crearlos de nuevo.
+   */
+  PIN_PEPPER: z.string().min(32).optional().or(z.literal("").transform(() => undefined)),
   ALERTS_ENABLED: bool,
   TELEGRAM_BOT_TOKEN: z.string().optional().default(""),
   TELEGRAM_CHAT_ID: z.string().optional().default(""),

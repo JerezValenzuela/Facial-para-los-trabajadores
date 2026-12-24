@@ -142,6 +142,8 @@ export type Database = {
       }
       attendance_events: {
         Row: {
+          identification_method: string | null
+          identification_reason: string | null
           branch_id: string | null
           challenge_id: string | null
           created_at: string
@@ -157,6 +159,8 @@ export type Database = {
           work_date: string
         }
         Insert: {
+          identification_method?: string | null
+          identification_reason?: string | null
           branch_id?: string | null
           challenge_id?: string | null
           created_at?: string
@@ -172,6 +176,8 @@ export type Database = {
           work_date: string
         }
         Update: {
+          identification_method?: string | null
+          identification_reason?: string | null
           branch_id?: string | null
           challenge_id?: string | null
           created_at?: string
@@ -295,6 +301,144 @@ export type Database = {
           id?: string
           name?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      employee_pins: {
+        Row: {
+          employee_id: string
+          enabled: boolean
+          pin_hash: string | null
+          pin_set_at: string | null
+          reset_at: string | null
+          failed_attempts: number
+          locked_until: string | null
+          setup_hash: string | null
+          setup_expires_at: string | null
+          created_at: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          employee_id: string
+          enabled?: boolean
+          pin_hash?: string | null
+          pin_set_at?: string | null
+          reset_at?: string | null
+          failed_attempts?: number
+          locked_until?: string | null
+          setup_hash?: string | null
+          setup_expires_at?: string | null
+          created_at?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          employee_id?: string
+          enabled?: boolean
+          pin_hash?: string | null
+          pin_set_at?: string | null
+          reset_at?: string | null
+          failed_attempts?: number
+          locked_until?: string | null
+          setup_hash?: string | null
+          setup_expires_at?: string | null
+          created_at?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      face_similarity_authorizations: {
+        Row: {
+          id: string
+          employee_a: string
+          employee_b: string
+          distance: number
+          threshold: number
+          authorized_by: string | null
+          authorized_at: string
+        }
+        Insert: {
+          id?: string
+          employee_a: string
+          employee_b: string
+          distance: number
+          threshold: number
+          authorized_by?: string | null
+          authorized_at?: string
+        }
+        Update: {
+          id?: string
+          employee_a?: string
+          employee_b?: string
+          distance?: number
+          threshold?: number
+          authorized_by?: string | null
+          authorized_at?: string
+        }
+        Relationships: []
+      }
+      kiosk_pin_sessions: {
+        Row: {
+          id: string
+          challenge_id: string
+          branch_id: string | null
+          ip: unknown
+          user_agent: string | null
+          candidate_ids: string[]
+          candidate_distances: number[]
+          reason: string
+          descriptor: string | null
+          refined_at: string | null
+          attempts: number
+          verified_employee_id: string | null
+          verified_at: string | null
+          photo_sha256: string | null
+          completed_at: string | null
+          closed_at: string | null
+          created_at: string
+          expires_at: string
+        }
+        Insert: {
+          id?: string
+          challenge_id: string
+          branch_id?: string | null
+          ip: unknown
+          user_agent?: string | null
+          candidate_ids: string[]
+          candidate_distances: number[]
+          reason?: string
+          descriptor?: string | null
+          refined_at?: string | null
+          attempts?: number
+          verified_employee_id?: string | null
+          verified_at?: string | null
+          photo_sha256?: string | null
+          completed_at?: string | null
+          closed_at?: string | null
+          created_at?: string
+          expires_at: string
+        }
+        Update: {
+          id?: string
+          challenge_id?: string
+          branch_id?: string | null
+          ip?: unknown
+          user_agent?: string | null
+          candidate_ids?: string[]
+          candidate_distances?: number[]
+          reason?: string
+          descriptor?: string | null
+          refined_at?: string | null
+          attempts?: number
+          verified_employee_id?: string | null
+          verified_at?: string | null
+          photo_sha256?: string | null
+          completed_at?: string | null
+          closed_at?: string | null
+          created_at?: string
+          expires_at?: string
         }
         Relationships: []
       }
@@ -457,6 +601,8 @@ export type Database = {
       }
       kiosk_challenges: {
         Row: {
+          identification_method: string
+          identification_reason: string | null
           branch_id: string | null
           consumed_at: string | null
           created_at: string
@@ -473,6 +619,8 @@ export type Database = {
           user_agent: string | null
         }
         Insert: {
+          identification_method?: string
+          identification_reason?: string | null
           branch_id?: string | null
           consumed_at?: string | null
           created_at?: string
@@ -489,6 +637,8 @@ export type Database = {
           user_agent?: string | null
         }
         Update: {
+          identification_method?: string
+          identification_reason?: string | null
           branch_id?: string | null
           consumed_at?: string | null
           created_at?: string
@@ -564,6 +714,8 @@ export type Database = {
       }
       permissions: {
         Row: {
+          identification_method: string | null
+          identification_reason: string | null
           branch_id: string | null
           challenge_id: string | null
           created_at: string
@@ -578,6 +730,8 @@ export type Database = {
           work_date: string
         }
         Insert: {
+          identification_method?: string | null
+          identification_reason?: string | null
           branch_id?: string | null
           challenge_id?: string | null
           created_at?: string
@@ -592,6 +746,8 @@ export type Database = {
           work_date: string
         }
         Update: {
+          identification_method?: string | null
+          identification_reason?: string | null
           branch_id?: string | null
           challenge_id?: string | null
           created_at?: string
@@ -763,6 +919,66 @@ export type Database = {
         }
         Returns: number
       }
+      admin_enroll_face_authorized: {
+        Args: { p_descriptors: Json; p_different_from: string[]; p_employee_id: string; p_scores: number[] }
+        Returns: number
+      }
+      admin_face_similar_candidates: {
+        Args: { p_descriptors: Json; p_employee_id: string }
+        Returns: { authorized_at: string | null; branch_name: string; distance: number; employee_id: string; full_name: string; threshold: number }[]
+      }
+      admin_pin_branch_hashes: {
+        Args: { p_employee_id: string }
+        Returns: { employee_id: string; pin_hash: string }[]
+      }
+      admin_pin_overview: {
+        Args: never
+        Returns: { active: boolean; branch_id: string; branch_name: string; employee_id: string; full_name: string; has_consent: boolean; last_photo: string | null; locked_until: string | null; pin_configured: boolean; pin_enabled: boolean; pin_set_at: string | null; position: string; similar_names: string[]; templates: number }[]
+      }
+      admin_pin_reset: {
+        Args: { p_actor_id: string; p_employee_id: string }
+        Returns: undefined
+      }
+      admin_pin_set_enabled: {
+        Args: { p_actor_id: string; p_employee_id: string; p_enabled: boolean }
+        Returns: boolean
+      }
+      admin_pin_start_setup: {
+        Args: { p_actor_id: string; p_employee_id: string; p_setup_hash: string; p_ttl_seconds?: number }
+        Returns: string
+      }
+      admin_pin_store: {
+        Args: { p_actor_id: string; p_checked: string[]; p_employee_id: string; p_pin_hash: string; p_setup_hash?: string }
+        Returns: undefined
+      }
+      admin_pin_unlock: {
+        Args: { p_actor_id: string; p_employee_id: string }
+        Returns: undefined
+      }
+      kiosk_identify_face: {
+        Args: { p_branch_id?: string; p_descriptor: string; p_extra_employee_ids?: string[]; p_frames?: Json; p_limit?: number }
+        Returns: { branch_id: string; distance: number; employee_id: string; frame_distances: number[]; full_name: string; pin_locked: boolean; pin_ready: boolean; similar_to: string[] }[]
+      }
+      kiosk_pin_cancel: {
+        Args: { p_ip: unknown; p_session_id: string; p_user_agent: string }
+        Returns: string[]
+      }
+      kiosk_pin_complete: {
+        Args: { p_evidence_path: string; p_ip: unknown; p_photo_sha256: string; p_scene_path: string; p_session_id: string; p_user_agent: string }
+        Returns: string
+      }
+      kiosk_pin_settle: {
+        Args: { p_employee_id?: string; p_pin_hash?: string; p_session_id: string }
+        Returns: Json
+      }
+      kiosk_pin_status: {
+        Args: { p_session_id: string }
+        Returns: string
+      }
+      kiosk_pin_take_attempt: {
+        Args: { p_ip: unknown; p_session_id: string; p_user_agent: string }
+        Returns: { employee_id: string; pin_hash: string }[]
+      }
       admin_record_consent: {
         Args: { p_employee_id: string; p_version: string }
         Returns: string
@@ -837,7 +1053,7 @@ export type Database = {
         }[]
       }
       kiosk_match_face: {
-        Args: { p_branch_id?: string; p_descriptor: string; p_limit?: number }
+        Args: { p_branch_id?: string; p_descriptor: string; p_extra_employee_ids?: string[]; p_limit?: number }
         Returns: {
           branch_id: string
           distance: number

@@ -19,6 +19,17 @@ const KNOWN: Record<string, string> = {
   TICKET_IP: "La verificación no corresponde a este equipo.",
   SUCURSAL_CERRADA: "Hoy la sucursal está cerrada según el calendario laboral. Si debes trabajar, avisa al administrador.",
   SUCURSAL_NO_AUTORIZADA: "Hoy no tienes una jornada autorizada en esta sucursal. Avisa al administrador.",
+  // PIN de respaldo
+  PIN_SESION_INVALIDA: "La confirmación ya no es válida. Vuelve a mirar a la cámara.",
+  PIN_SESION_VENCIDA: "Se acabó el tiempo. Vuelve a mirar a la cámara.",
+  PIN_BLOQUEADO: "Demasiados intentos. El PIN queda en pausa 5 minutos. Puedes volver a intentar con tu rostro o avisar al administrador.",
+  PIN_NO_DISPONIBLE: "El PIN no está disponible. Vuelve a mirar a la cámara o avisa al administrador.",
+  PIN_DESHABILITADO: "Primero activa el PIN de este trabajador.",
+  PIN_YA_CONFIGURADO: "Este trabajador ya tiene un PIN. Para cambiarlo usa «Restablecer PIN».",
+  PIN_AUTORIZACION_INVALIDA: "La autorización para crear el PIN venció o ya se usó. Vuelve a abrirla desde el panel.",
+  PIN_CONCURRENTE: "Se estaba guardando otro PIN al mismo tiempo. Intenta de nuevo.",
+  FOTO_REQUERIDA: "Falta la foto de respaldo. Vuelve a intentarlo.",
+  FOTO_REPETIDA: "La foto debe tomarse en este momento. Vuelve a intentarlo.",
   PERMISO_YA_REGISTRADO: "Ya registraste un permiso hoy. Si necesitas cambiarlo, avisa al administrador.",
 };
 

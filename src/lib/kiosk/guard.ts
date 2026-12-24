@@ -65,7 +65,7 @@ export async function logFailedAttempt(input: {
 }
 
 type GuardOptions = {
-  route: "status" | "challenge" | "identify" | "mark" | "frontal";
+  route: "status" | "challenge" | "identify" | "mark" | "frontal" | "pin-refine" | "pin-verify" | "pin-photo" | "pin-cancel";
   /** Peticiones permitidas por minuto y por IP. */
   perMinute: number;
   device?: DeviceSignals;

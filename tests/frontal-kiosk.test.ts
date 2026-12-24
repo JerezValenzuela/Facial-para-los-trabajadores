@@ -65,6 +65,8 @@ const ORDER = ["ENTRADA", "SALIDA_ALMUERZO", "REGRESO_ALMUERZO", "SALIDA_FINAL"]
 const fakeDb = {
   from: (table: string) => chain(table),
   rpc: async (fn: string, args: Record<string, unknown>) => {
+    // Base SIN la migración del PIN (0022): la app debe comportarse exactamente como antes.
+    if (fn === "kiosk_identify_face") return { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
     if (fn === "kiosk_match_face") return { data: state.matches, error: null };
     if (fn === "kiosk_employee_status") {
       const last = state.events[state.events.length - 1];
