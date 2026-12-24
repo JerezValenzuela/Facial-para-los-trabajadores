@@ -157,6 +157,15 @@ export async function openCamera(video: HTMLVideoElement): Promise<MediaStream> 
   return stream;
 }
 
+/**
+ * ¿La cámara está entregando imagen AHORA? Si se desconecta, el navegador deja congelado el
+ * último cuadro: sin esto, una imagen vieja podría pasar por una foto recién tomada.
+ */
+export function cameraIsLive(video: HTMLVideoElement): boolean {
+  const track = (video.srcObject as MediaStream | null)?.getVideoTracks()[0];
+  return Boolean(track && track.readyState === "live" && !track.muted && track.enabled && !video.paused && !video.ended);
+}
+
 export function stopCamera(stream: MediaStream | null | undefined) {
   stream?.getTracks().forEach((t) => t.stop());
 }

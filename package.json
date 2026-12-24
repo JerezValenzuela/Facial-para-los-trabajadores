@@ -12,7 +12,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "models": "node scripts/copy-models.mjs",
-    "create-admin": "node scripts/create-admin.mjs"
+    "create-admin": "node scripts/create-admin.mjs",
+    "crear-clave-pin": "node scripts/crear-clave-pin.mjs",
+    "test:e2e:pin": "playwright test -c playwright.pin.config.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

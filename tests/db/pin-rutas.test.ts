@@ -48,6 +48,7 @@ const ROUTES = {
   "pin/verify": () => import("@/app/api/kiosk/pin/verify/route"),
   "pin/photo": () => import("@/app/api/kiosk/pin/photo/route"),
   "pin/cancel": () => import("@/app/api/kiosk/pin/cancel/route"),
+  permission: () => import("@/app/api/kiosk/permission/route"),
 };
 async function call(route: keyof typeof ROUTES, body: unknown, over: { ip?: string; ua?: string } = {}): Promise<Res> {
   const mod = await ROUTES[route]();
@@ -207,6 +208,42 @@ describe("PIN con foto", () => {
       expect((await press(done.body.ticket!, ev)).status, ev).toBe(200);
     }
     expect(await q("select count(*)::int n from public.attendance_events where identification_method = 'pin_foto'")).toEqual([{ n: 4 }]);
+  });
+  it("42 · la entrada con PIN calcula atraso y tolerancia igual que con el rostro, y también sirve para pedir permiso", async () => {
+    await givePin(w.ids.ana, "1111");
+    const face1 = await press((await look(w.faces.ana)).body.ticket!, "ENTRADA");
+    await q("delete from public.attendance_events");
+    const { session } = await openPin();
+    await typePin(session, "1111");
+    const pin1 = await press((await takePhoto(session)).body.ticket!, "ENTRADA");
+    // Mismo mensaje (a tiempo o atraso); puede diferir en un minuto si cambia el reloj entre ambas.
+    const kind = (r: Res) => String(r.body.info).replace(/[0-9]+/g, "#");
+    expect(kind(pin1)).toBe(kind(face1));
+    expect(pin1.body.warn).toBe(face1.body.warn);
+    await q("delete from public.attendance_events");
+    const other = await openPin();
+    await typePin(other.session, "1111");
+    const ticket = (await takePhoto(other.session)).body.ticket!;
+    expect(await call("permission", { ticket, kind: "horas", hours: 2, startTime: "08:00" })).toMatchObject({ status: 200 });
+    expect(await q("select identification_method m, evidence_path is not null p from public.permissions")).toEqual([{ m: "pin_foto", p: true }]);
+    await q("delete from public.permissions");
+  });
+  it("38 · la limpieza diaria que ya existe borra también las fotos del PIN al pasar el plazo de Configuración, y nada más", async () => {
+    await givePin(w.ids.ana, "1111");
+    const { session } = await openPin();
+    await typePin(session, "1111");
+    await press((await takePhoto(session)).body.ticket!, "ENTRADA");
+    const [recent] = await q<{ a: string }>("select evidence_path a from public.attendance_events");
+    const old = "eventos/2026-01-10/pin-vieja.jpg";
+    sb.files.set(old, Buffer.from("x"));
+    await q("insert into public.attendance_events (employee_id, branch_id, event_type, occurred_at, work_date, evidence_path, identification_method) values ($1, $2, 'ENTRADA', '2026-01-10T12:00:00Z', '2026-01-10', $3, 'pin_foto')", [w.ids.ana, w.puc, old]);
+    const { GET } = await import("@/app/api/cron/limpieza/route");
+    expect((await GET(new Request("http://x"))).status).toBe(401);
+    const r = (await (await GET(new Request("http://x", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }))).json()) as Record<string, unknown>;
+    expect(r).toMatchObject({ ok: true, miniaturas_borradas: 1 });
+    expect(sb.files.has(old)).toBe(false);
+    expect(sb.files.has(recent.a)).toBe(true);
+    expect(await q("select work_date::text d, evidence_path is null sin_foto, identification_method m from public.attendance_events order by 1 limit 1")).toEqual([{ d: "2026-01-10", sin_foto: true, m: "pin_foto" }]);
   });
   it("33 · no permite marcar dos veces: ni con el mismo ticket ni dentro de la espera", async () => {
     await givePin(w.ids.ana, "1111");
@@ -400,6 +437,12 @@ describe("48 · manipulación desde el navegador", () => {
     expect((await typePin(session, "1111", { ip: "190.0.0.99" })).body.ok).toBe(false);
     expect((await typePin(session, "1111", { ua: "Otro navegador" })).body.ok).toBe(false);
   });
+  it("el rostro temporal de una confirmación abandonada se borra al abrir la siguiente", async () => {
+    await openPin();
+    await q("update public.kiosk_pin_sessions set expires_at = now() - interval '1 second', closed_at = null, descriptor = $1", [`[${w.faces.ana.join(",")}]`]);
+    await look(middle());
+    expect(await q("select count(*)::int n from public.kiosk_pin_sessions where descriptor is not null and expires_at < now()")).toEqual([{ n: 0 }]);
+  });
   it("35 · una sesión vencida no sirve", async () => {
     await givePin(w.ids.ana, "1111");
     const { session } = await openPin();
@@ -552,6 +595,22 @@ describe("panel del administrador", () => {
 });
 
 describe("sin configurar o sin migrar", () => {
+  it("una PIN_PEPPER ausente, vacía o muy corta apaga solo el PIN: nunca tumba la aplicación", async () => {
+    const saved = process.env.PIN_PEPPER;
+    try {
+      for (const bad of [undefined, "", "corta", "   "]) {
+        vi.resetModules();
+        if (bad === undefined) delete process.env.PIN_PEPPER;
+        else process.env.PIN_PEPPER = bad;
+        const env = await import("@/lib/env");
+        expect(env.serverEnv().PIN_PEPPER).toBeUndefined();
+        expect(env.isDevMode()).toBe(true);
+      }
+    } finally {
+      process.env.PIN_PEPPER = saved;
+      vi.resetModules();
+    }
+  });
   it("sin PIN_PEPPER el PIN queda apagado y el reconocimiento sigue igual", async () => {
     await givePin(w.ids.ana, "1111");
     const env = (await import("@/lib/env")).serverEnv();

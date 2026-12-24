@@ -8,6 +8,7 @@ import { computeSupplementary, STATUS_LABEL, summarizeDay, type DayRules } from 
 import { toleranceFor } from "@/lib/attendance/tolerance";
 import { entryTimeFor, hasLunch, scheduleFromRow, worksOn } from "@/lib/attendance/schedule";
 import { signedEvidenceUrls } from "@/lib/evidence";
+import { identification, identificationMethods } from "@/lib/pin/method";
 import { formatDateLabel, formatMinutes, formatSignedMinutes, formatTime, isValidDateStr, todayInTz } from "@/lib/time";
 import { Badge, Notice, PageHeader } from "@/components/ui";
 
@@ -66,6 +67,7 @@ export default async function DayDetailPage(props: PageProps<"/dashboard/asisten
   // URLs firmadas de 5 minutos: las miniaturas nunca son públicas.
   const urls = await signedEvidenceUrls((events ?? []).map((e) => e.evidence_path ?? "").filter(Boolean));
   const branchName = new Map((branches ?? []).map((b) => [b.id, b.name]));
+  const methods = await identificationMethods(supabase, employeeId, date);
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -137,6 +139,7 @@ export default async function DayDetailPage(props: PageProps<"/dashboard/asisten
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {EVENT_ORDER.map((type) => {
           const ev = (events ?? []).find((e) => e.event_type === type);
+          const id = identification(methods.get(type));
           return (
             <div key={type} className="card overflow-hidden">
               <div className="aspect-square bg-slate-100">
@@ -156,6 +159,10 @@ export default async function DayDetailPage(props: PageProps<"/dashboard/asisten
                   <>
                     <p className="text-xs text-slate-500">Sucursal: {ev.branch_id ? branchName.get(ev.branch_id) : "—"}</p>
                     <p className="text-xs text-slate-500">IP: {String(ev.ip ?? "—")}</p>
+                    <p className="text-xs text-slate-500">
+                      Identificación: <span className="font-medium text-slate-700">{id.method}</span>
+                      {id.methodReason && <span className="block">Motivo: {id.methodReason}</span>}
+                    </p>
                     <p className="text-xs text-slate-500">
                       Distancia facial: {ev.match_distance != null ? ev.match_distance.toFixed(3) : "—"}
                     </p>

@@ -31,12 +31,20 @@ export async function respondAmbiguous(input: {
   descriptors: number[][];
 }) {
   const { ctx, decision } = input;
-  const pinReady = pinAvailable() && decision.candidates.some((c) => c.pin_ready);
+  const pinReady = decision.candidates.some((c) => c.pin_ready) && pinAvailable();
   if (!pinReady && !decision.similar) {
     const locked = decision.candidates.some((c) => c.pin_locked);
     return kioskError(409, "ambiguo", locked ? LOCKED_MESSAGE : AMBIGUOUS_MESSAGE);
   }
-  const { data, error } = await supabaseAdmin()
+  const db = supabaseAdmin();
+  // Rostros temporales de confirmaciones abandonadas (navegador cerrado): se vacían aquí mismo.
+  const { error: oldError } = await db
+    .from("kiosk_pin_sessions")
+    .update({ descriptor: null })
+    .lt("expires_at", new Date().toISOString())
+    .not("descriptor", "is", null);
+  if (oldError) logError("kiosk-pin-vencidas", oldError);
+  const { data, error } = await db
     .from("kiosk_pin_sessions")
     .insert({
       challenge_id: input.challengeId,

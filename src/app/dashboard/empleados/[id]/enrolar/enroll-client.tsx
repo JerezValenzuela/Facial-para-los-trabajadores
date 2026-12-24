@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   captureThumbnail,
@@ -12,7 +13,8 @@ import {
   type FaceSnapshot,
 } from "@/lib/face/browser";
 import { euclidean } from "@/lib/face/liveness";
-import { enrollFaceAction } from "./actions";
+import { enrollFaceAction, type PinPerson, type SimilarWorker } from "./actions";
+import { OfferPinDialog, SimilarFaceDialog } from "./similar-dialogs";
 import { IconCheck } from "@/components/icons";
 
 type Sample = { descriptor: number[]; score: number; yaw: number; size: number; preview: string | null };
@@ -57,6 +59,11 @@ export function EnrollClient({ employeeId, employeeName }: { employeeId: string;
   const [qualityOk, setQualityOk] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string; warning?: string } | null>(null);
 
+  // Rostro parecido al de otro trabajador: comparar y, si se autoriza, ofrecer el PIN.
+  const [similar, setSimilar] = useState<SimilarWorker[] | null>(null);
+  const [pinPeople, setPinPeople] = useState<PinPerson[] | null>(null);
+  const router = useRouter();
+
   const promptIndex = Math.min(samples.length, PROMPTS.length - 1);
   const done = samples.length >= MAX_SAMPLES;
 
@@ -75,7 +82,7 @@ export function EnrollClient({ employeeId, employeeName }: { employeeId: string;
         setMessage({ ok: false, text: "Esa muestra no parece de la misma persona. Se descartó." });
         return;
       }
-      const preview = captureThumbnail(video, snap.box, 96, 0.6);
+      const preview = captureThumbnail(video, snap.box, 240, 0.7);
       setSamples((prev) =>
         prev.length >= MAX_SAMPLES
           ? prev
@@ -182,17 +189,24 @@ export function EnrollClient({ employeeId, employeeName }: { employeeId: string;
     };
   }, []);
 
-  async function save() {
+  /** `differentFrom` = personas que el administrador acaba de confirmar como diferentes. */
+  async function save(differentFrom?: string[]) {
     setStatus("saving");
     setMessage(null);
     const result = await enrollFaceAction({
       employeeId,
       descriptors: samples.map((s) => s.descriptor),
       scores: samples.map((s) => Math.round(s.score * 1000) / 1000),
+      differentFrom,
     });
+    setSimilar(null);
     if (result.ok) {
+      if (result.data?.pinPeople?.length) setPinPeople(result.data.pinPeople);
       setStatus("done");
       setMessage({ ok: true, text: result.message ?? "Enrolamiento guardado.", warning: result.data?.warning });
+    } else if (result.similar?.length) {
+      setStatus("ready");
+      setSimilar(result.similar);
     } else {
       setStatus("ready");
       setMessage({ ok: false, text: result.error });
@@ -208,6 +222,21 @@ export function EnrollClient({ employeeId, employeeName }: { employeeId: string;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      {similar && (
+        <SimilarFaceDialog
+          newName={employeeName}
+          newPhoto={samples[0]?.preview ?? null}
+          similar={similar}
+          pending={status === "saving"}
+          onCancel={() => router.push(`/dashboard/empleados/${employeeId}`)}
+          onRecapture={() => {
+            setSimilar(null);
+            reset();
+          }}
+          onConfirm={() => void save(similar.map((s) => s.id))}
+        />
+      )}
+      {pinPeople && <OfferPinDialog people={pinPeople} onClose={() => setPinPeople(null)} />}
       <div className="card overflow-hidden">
         <div className="relative aspect-[4/3] bg-slate-900">
           <video ref={videoRef} className="absolute inset-0 h-full w-full -scale-x-100 object-cover" muted playsInline />
@@ -306,7 +335,7 @@ export function EnrollClient({ employeeId, employeeName }: { employeeId: string;
               type="button"
               className="btn-primary"
               disabled={samples.length < MIN_SAMPLES || status !== "ready"}
-              onClick={save}
+              onClick={() => void save()}
             >
               {status === "saving" ? "Guardando…" : `Guardar (${samples.length}/${MAX_SAMPLES})`}
             </button>

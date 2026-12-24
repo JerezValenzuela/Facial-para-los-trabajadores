@@ -1644,3 +1644,72 @@ body {
     display: none;
   }
 }
+
+/* ── Configuración de asistencia: interruptor y ventanas ─────────────────── */
+@media screen {
+  .jc-dash .jc-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    padding: 0 8px;
+    border-radius: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .jc-dash .jc-switch:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .jc-dash .jc-switch-track {
+    position: relative;
+    width: 48px;
+    height: 28px;
+    border-radius: 999px;
+    background: #cfc7b4;
+    box-shadow: inset 0 2px 4px rgba(95, 72, 15, 0.22);
+    transition: background-color 0.2s ease;
+  }
+  .jc-dash .jc-switch-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(60, 45, 10, 0.3), 0 3px 6px rgba(60, 45, 10, 0.2);
+    transition: transform 0.22s var(--jc-ease);
+  }
+  .jc-dash .jc-switch[aria-checked="true"] .jc-switch-track {
+    background: linear-gradient(160deg, #ffd34d, #eda600);
+  }
+  .jc-dash .jc-switch[aria-checked="true"] .jc-switch-thumb {
+    transform: translateX(20px);
+  }
+  .jc-dash .jc-switch-text {
+    min-width: 82px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    color: #6f6855;
+  }
+  .jc-dash .jc-switch[aria-checked="true"] .jc-switch-text {
+    color: #7a5300;
+  }
+  /* Acciones fijas de las ventanas en el teléfono: claras, como el resto del tema. */
+  .jc-dash .jc-modal-actions {
+    background: #ffffff;
+    border-radius: 0 0 26px 26px;
+  }
+}
+@media screen and (min-width: 1024px) {
+  /* Nombres largos del menú lateral: dos líneas en vez de cortarse. */
+  .jc-dash .jc-topbar .jc-nav-link svg {
+    flex-shrink: 0;
+  }
+  .jc-dash .jc-topbar .jc-nav-label {
+    white-space: normal;
+    line-height: 1.15;
+  }
+}
