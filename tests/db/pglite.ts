@@ -49,12 +49,13 @@ export function migrationFiles(): string[] {
     .sort();
 }
 
-/** Base nueva con todas las migraciones (o hasta `upTo`, sin incluirla). */
-export async function freshDb(opts: { upTo?: string } = {}): Promise<PGlite> {
+/** Base nueva con todas las migraciones (o hasta `upTo`, sin incluirla; `skip` omite archivos). */
+export async function freshDb(opts: { upTo?: string; skip?: string[] } = {}): Promise<PGlite> {
   const db = new PGlite({ extensions: { vector } });
   await db.exec(STUBS);
   for (const f of migrationFiles()) {
     if (opts.upTo && f >= opts.upTo) break;
+    if (opts.skip?.includes(f)) continue;
     const sql = readFileSync(path.join(MIGRATIONS, f), "utf8");
     try {
       await db.exec(`begin;\n${sql}\ncommit;`);
