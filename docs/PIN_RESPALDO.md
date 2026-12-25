@@ -65,7 +65,7 @@ Se guardan en el bucket privado `evidencias`, carpeta `eventos/AAAA-MM-DD/`, igu
 ## Publicar en producción
 
 1. Hacer un respaldo nuevo: `node scripts/respaldo-local.mjs "<carpeta fuera del repositorio>"`.
-2. `npm run crear-clave-pin` y pegar la clave en Vercel como `PIN_PEPPER` (Production, tipo Sensitive).
+2. `npm run crear-clave-pin` y pegar la clave en Vercel como `PIN_PEPPER` (entorno Production, tipo Secret).
 3. Fuera del horario de marcación, aplicar la migración 0022.
 4. Fusionar la rama en `main` (Vercel despliega solo).
 5. Recargar `/marcar` en los computadores de Pucará y Rumicucho.

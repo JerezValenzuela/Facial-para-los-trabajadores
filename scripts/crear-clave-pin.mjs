@@ -4,7 +4,7 @@
 // Uso:  npm run crear-clave-pin
 // - Si ya existe una clave, NO la cambia (cambiarla invalida los PIN creados).
 // - No la muestra en pantalla: la deja copiada en el portapapeles para pegarla en
-//   Vercel → Settings → Environment Variables → PIN_PEPPER (Production, Sensitive).
+//   Vercel → Settings → Environment Variables → PIN_PEPPER (Production, tipo Secret).
 // =============================================================================
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
