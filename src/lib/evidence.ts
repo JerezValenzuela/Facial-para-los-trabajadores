@@ -39,6 +39,14 @@ export async function uploadEvidence(
   return path;
 }
 
+/** Borra fotos que no quedaron vinculadas a nada (ej. confirmación con PIN cancelada). */
+export async function removeEvidence(paths: (string | null | undefined)[]): Promise<void> {
+  const list = paths.filter((p): p is string => Boolean(p));
+  if (!list.length) return;
+  const { error } = await supabaseAdmin().storage.from(EVIDENCE_BUCKET).remove(list);
+  if (error) logError("evidencia-borrar", error);
+}
+
 /** URLs firmadas de corta duración (solo para el admin ya verificado). */
 export async function signedEvidenceUrls(paths: string[], expiresInSeconds = 300): Promise<Record<string, string>> {
   const unique = [...new Set(paths.filter(Boolean))];

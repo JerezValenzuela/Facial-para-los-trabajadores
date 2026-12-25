@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
+  cameraIsLive,
   captureScene,
   captureThumbnail,
   computeDescriptor,
@@ -23,6 +24,7 @@ import Link from "next/link";
 import { KIOSK_ACTION_LABEL, type AttendanceEventType, type KioskOption } from "@/lib/attendance/events";
 import { formatPermissionHours, permissionEnd, PERMISSION_HOUR_OPTIONS } from "@/lib/attendance/permissions";
 import { ForgotExitWarning } from "./forgot-exit-warning";
+import { PinPanel, PinPhotoPanel } from "./pin-panels";
 import {
   IconAlertLine,
   IconArrowLeft,
@@ -45,6 +47,8 @@ type IdentifiedPhase = {
   suggested: AttendanceEventType | null;
   /** Segundos para elegir (15, o 35 si antes salió el aviso de salida olvidada). */
   seconds: number;
+  /** Confirmado con PIN y foto (no solo con el rostro). */
+  byPin: boolean;
 };
 
 type Phase =
@@ -55,6 +59,12 @@ type Phase =
   | { name: "challenge"; steps: LivenessStep[]; stepIndex: number }
   | { name: "final"; total: number }
   | { name: "verifying" }
+  /** Rostro ambiguo: capturas extra antes de pedir el PIN. */
+  | { name: "refining" }
+  /** PIN de respaldo. Los números escritos desaparecen al salir de esta fase. */
+  | { name: "pin"; session: string; digits: string; sending: boolean; error: string | null }
+  /** Foto obligatoria tras el PIN correcto (error = hay que repetirla). */
+  | { name: "pinPhoto"; session: string; error: string | null }
   | IdentifiedPhase
   /** Aviso rojo "olvidaste marcar tu salida" antes de mostrar las opciones. */
   | { name: "reminder"; dayLabel: string; next: IdentifiedPhase }
@@ -96,6 +106,12 @@ const PERMISSION_TIMEOUT_MS = 60_000;
 const SUCCESS_DISPLAY_MS = 6_000;
 const NOTICE_DISPLAY_MS = 5_000;
 const PRESENCE_FRAMES = 6;
+/** PIN: segundos sin tocar nada antes de cancelar y volver al inicio. */
+const PIN_IDLE_MS = 20_000;
+/** PIN: segundos sin ver un rostro (mirar el teclado no cuenta como irse). */
+const PIN_AWAY_MS = 10_000;
+/** Tiempo máximo para conseguir una foto con un solo rostro claro. */
+const PIN_PHOTO_MS = 6_000;
 
 type ApiResult = { ok: boolean; status: number; data: Record<string, unknown> };
 
@@ -117,6 +133,12 @@ async function api(path: string, body: unknown): Promise<ApiResult> {
 /** Reloj monotónico (solo se llama desde eventos y efectos, nunca al renderizar). */
 function monotonicNow(): number {
   return performance.now();
+}
+
+/** Sesión de confirmación que abre el servidor cuando el rostro es ambiguo (o null). */
+function pinSessionOf(r: ApiResult): string | null {
+  const session = (r.data.pin as { session?: unknown } | undefined)?.session;
+  return typeof session === "string" ? session : null;
 }
 
 function deviceSignals(): DeviceSignals {
@@ -175,6 +197,8 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
   const deviceRef = useRef<DeviceSignals>({});
   /** Sucursal que identifica de frente, sin giros de cabeza (Pucará): lo decide el servidor. */
   const frontalRef = useRef(false);
+  /** Confirmación con PIN abierta y aún sin marcar: al abandonar se cierra y se borra su foto. */
+  const pinSessionRef = useRef<string | null>(null);
   const [frontalMode, setFrontalMode] = useState(false);
 
   const [phase, setPhase] = useState<Phase>({ name: "boot", note: "Iniciando…" });
@@ -208,6 +232,13 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     return () => window.clearInterval(id);
   }, [offsetMs]);
 
+  /** Cierra la confirmación con PIN pendiente (si la hay); el servidor borra su foto sin usar. */
+  const closePinSession = useCallback(() => {
+    const session = pinSessionRef.current;
+    pinSessionRef.current = null;
+    if (session) void api("/api/kiosk/pin/cancel", { session, device: deviceRef.current, branchCode });
+  }, [branchCode]);
+
   // ---- Volver solo a la pantalla de espera ----
   useEffect(() => {
     let ms = 0;
@@ -216,6 +247,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     else if (phase.name === "reminder") ms = FORGOT_EXIT_REMINDER_SECONDS * 1000;
     else if (phase.name === "identified") ms = phase.seconds * 1000;
     else if (phase.name === "permission" && !phase.sending) ms = PERMISSION_TIMEOUT_MS;
+    else if ((phase.name === "pin" && !phase.sending) || (phase.name === "pinPhoto" && phase.error)) ms = PIN_IDLE_MS;
     else if (phase.name === "challenge" || phase.name === "final") ms = CHALLENGE_TIMEOUT_MS;
     if (!ms) return;
     const id = window.setTimeout(() => {
@@ -253,11 +285,114 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
         // No eligió a tiempo: la identificación se descarta y se vuelve a escanear.
         setHint("Se acabó el tiempo para elegir. Mira a la cámara para escanearte de nuevo.");
       }
+      if (phase.name !== "success") closePinSession();
       restUntilRef.current = monotonicNow() + 3000;
       setPhase({ name: "idle" });
     }, ms);
     return () => window.clearTimeout(id);
-  }, [phase, branchCode]);
+  }, [phase, branchCode, closePinSession]);
+
+  // ---- PIN de respaldo: solo cuando el rostro es ambiguo ----
+  /** Capturas de un SOLO rostro claro y de frente (o null si no se logra en `ms`). */
+  async function captureFace(count: number, ms: number): Promise<{ descriptors: number[][]; thumbnail: string; scene: string } | null> {
+    const faceapi = faceapiRef.current;
+    const video = videoRef.current;
+    if (!faceapi || !video) return null;
+    const limit = monotonicNow() + ms;
+    let descriptors: number[][] = [];
+    while (monotonicNow() < limit) {
+      if (!cameraIsLive(video)) return null; // cámara desconectada: nunca usar el último cuadro congelado
+      if (descriptors.length) await new Promise((res) => window.setTimeout(res, 150));
+      const snap = await detectFaces(faceapi, video).catch(() => null);
+      const good = snap && snap.faces === 1 && snap.score >= 0.6 && snap.metrics.size >= 0.15 && Math.abs(snap.metrics.yaw) <= 0.2;
+      const d = good ? await computeDescriptor(faceapi, video).catch(() => null) : null;
+      if (!d) {
+        // Se movió, se fue o apareció alguien más: se empieza de nuevo.
+        descriptors = [];
+        await new Promise((res) => window.setTimeout(res, 120));
+        continue;
+      }
+      descriptors.push(d.descriptor);
+      if (descriptors.length < count) continue;
+      if (!cameraIsLive(video)) return null;
+      const thumbnail = captureThumbnail(video, snap!.box);
+      const scene = captureScene(video);
+      return thumbnail && scene ? { descriptors, thumbnail, scene } : null;
+    }
+    return null;
+  }
+
+  /** Rostro ambiguo: 3 capturas más; si aún hay duda y alguien tiene PIN, se pide. */
+  async function resolveAmbiguous(session: string) {
+    pinSessionRef.current = session;
+    setPhase({ name: "refining" });
+    const shot = await captureFace(3, PIN_PHOTO_MS);
+    if (pinSessionRef.current !== session) return;
+    if (!shot) {
+      closePinSession();
+      beep(false);
+      setPhase({ name: "notice", tone: "error", title: "Solo una persona", message: "Colócate solo tú frente a la cámara, de frente, y vuelve a intentarlo." });
+      return;
+    }
+    const r = await api("/api/kiosk/pin/refine", { session, ...shot, device: deviceRef.current, branchCode });
+    if (r.ok) {
+      pinSessionRef.current = null; // identificado con el rostro: ya no hay PIN de por medio
+      return showIdentification(r.data);
+    }
+    if (r.data.code !== "pin_requerido") return handleError(r);
+    lastSeenRef.current = monotonicNow();
+    setPhase({ name: "pin", session, digits: "", sending: false, error: null });
+  }
+
+  async function submitPin(session: string, pin: string) {
+    setPhase({ name: "pin", session, digits: pin, sending: true, error: null });
+    const r = await api("/api/kiosk/pin/verify", { session, pin, device: deviceRef.current, branchCode });
+    if (pinSessionRef.current !== session) return;
+    lastSeenRef.current = monotonicNow();
+    if (r.ok) return void takePinPhoto(session);
+    // Se puede corregir aquí mismo; cualquier otro caso termina la confirmación.
+    if (r.data.code === "pin_incorrecto" || r.status === 0 || r.status === 429) {
+      beep(false);
+      return setPhase({ name: "pin", session, digits: "", sending: false, error: String(r.data.message ?? "Intenta de nuevo.") });
+    }
+    handleError(r);
+  }
+
+  async function takePinPhoto(session: string) {
+    setPhase({ name: "pinPhoto", session, error: null });
+    const shot = await captureFace(2, PIN_PHOTO_MS);
+    if (pinSessionRef.current !== session) return;
+    if (!shot) {
+      beep(false);
+      const live = videoRef.current ? cameraIsLive(videoRef.current) : false;
+      return setPhase({
+        name: "pinPhoto",
+        session,
+        error: live
+          ? "No vemos bien tu rostro. Colócate solo tú frente a la cámara, con buena luz."
+          : "La cámara se desconectó. Sin foto no se puede marcar con PIN: revisa el cable o avisa al administrador.",
+      });
+    }
+    const r = await api("/api/kiosk/pin/photo", { session, ...shot, device: deviceRef.current, branchCode });
+    if (pinSessionRef.current !== session) return;
+    if (r.ok) {
+      // Botones de siempre. Si es "ya completó" o "espera", no queda nada pendiente por marcar.
+      if (r.data.status !== "identified") closePinSession();
+      return showIdentification(r.data, true);
+    }
+    const retry = ["foto_invalida", "foto_no_guardada", "foto_repetida"].includes(String(r.data.code)) || r.status === 0;
+    if (!retry) return handleError(r);
+    beep(false);
+    setPhase({ name: "pinPhoto", session, error: String(r.data.message ?? "No se pudo guardar la foto. Vuelve a intentarlo.") });
+  }
+
+  /** Cancelar o volver al reconocimiento facial: no queda nada guardado. */
+  function leavePin(retryFace: boolean) {
+    closePinSession();
+    setHint(retryFace ? "Mira de frente a la cámara, con buena luz" : "Acércate a la cámara para marcar");
+    restUntilRef.current = monotonicNow() + (retryFace ? 800 : 3000);
+    setPhase({ name: "idle" });
+  }
 
   // ---- Lógica por cuadro de video ----
   async function startChallenge() {
@@ -319,7 +454,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
       branchCode,
     });
     challengeRef.current = null;
-    if (!r.ok) return handleError(r);
+    if (!r.ok) return pinSessionOf(r) ? resolveAmbiguous(pinSessionOf(r)!) : handleError(r);
     showIdentification(r.data);
   }
 
@@ -366,13 +501,13 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
         setFrontalMode(false);
         return startChallenge();
       }
-      return handleError(r);
+      return pinSessionOf(r) ? resolveAmbiguous(pinSessionOf(r)!) : handleError(r);
     }
     showIdentification(r.data);
   }
 
   /** Respuesta de identificación (con giros o de frente): botones, aviso o "ya completó". */
-  function showIdentification(d: Record<string, unknown>) {
+  function showIdentification(d: Record<string, unknown>, byPin = false) {
     const employee = (d.employee as { firstName: string }) ?? { firstName: "" };
     if (d.status === "identified") {
       const identified: IdentifiedPhase = {
@@ -382,6 +517,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
         options: (d.options as KioskOption[]) ?? [],
         suggested: (d.suggested as AttendanceEventType | null) ?? null,
         seconds: CHOICE_SECONDS,
+        byPin,
       };
       const forgot = d.forgotExit as { label?: string } | null | undefined;
       if (forgot?.label) {
@@ -413,6 +549,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
 
   function handleError(r: ApiResult) {
     challengeRef.current = null;
+    closePinSession();
     const code = String(r.data.code ?? "");
     const message = String(r.data.message ?? "Ocurrió un error. Intenta de nuevo.");
     beep(false);
@@ -436,6 +573,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     setPhase({ name: "marking", firstName, label: chosenLabel });
     const r = await api("/api/kiosk/mark", { ticket, eventType, device: deviceRef.current, branchCode });
     if (!r.ok) return handleError(r);
+    pinSessionRef.current = null; // la foto ya pertenece a esta marcación
     beep(true);
     setPhase({
       name: "success",
@@ -473,6 +611,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
       branchCode,
     });
     if (!r.ok) return handleError(r);
+    pinSessionRef.current = null;
     beep(true);
     setPhase({
       name: "success",
@@ -485,6 +624,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
   }
 
   function cancelIdentified() {
+    closePinSession();
     restUntilRef.current = monotonicNow() + 3000;
     setPhase({ name: "idle" });
   }
@@ -540,6 +680,11 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     if (phase.name === "identified" && now - lastSeenRef.current > 5000) {
       // El empleado se fue sin confirmar: no se deja la marcación abierta.
       cancelIdentified();
+      return;
+    }
+
+    if (phase.name === "pin" && !phase.sending && now - lastSeenRef.current > PIN_AWAY_MS) {
+      leavePin(false);
       return;
     }
 
@@ -680,6 +825,9 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
       cancelled = true;
       cancelAnimationFrame(raf);
       stopCamera(stream);
+      // Salió de la pantalla a mitad de la confirmación: se cierra (y se borra su foto).
+      const session = pinSessionRef.current;
+      if (session) navigator.sendBeacon("/api/kiosk/pin/cancel", JSON.stringify({ session, device: deviceRef.current, branchCode }));
       void wakeLock?.release().catch(() => undefined);
     };
     // Se ejecuta una sola vez al montar el kiosco.
@@ -697,7 +845,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     phase.name === "reminder" ||
     phase.name === "marking" ||
     phase.name === "success";
-  const frameBorder = inChallenge
+  const frameBorder = inChallenge || phase.name === "pin"
     ? "border-4 border-[#1747a6]"
     : verified
       ? "border-4 border-[#1f9d55]"
@@ -783,6 +931,12 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
                 {phase.name === "preparing" ? "Preparando verificación…" : "Verificando identidad…"}
               </CameraOverlay>
             )}
+            {((phase.name === "pinPhoto" && !phase.error) || phase.name === "refining") && (
+              <div className="absolute bottom-4 left-4 flex items-center gap-2 bg-[#1747a6] px-3.5 py-2.5 text-sm font-extrabold tracking-[0.08em] text-white uppercase">
+                <IconCameraLine className="h-5 w-5" strokeWidth={2.2} />
+                {phase.name === "refining" ? "Verificando, no te muevas" : "Tomando tu foto"}
+              </div>
+            )}
             {phase.name === "marking" && (
               <CameraOverlay icon={<Spinner />}>Registrando {phase.label.toLowerCase()}…</CameraOverlay>
             )}
@@ -807,7 +961,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
             {verified && phase.name !== "success" && phase.name !== "marking" && (
               <div className="absolute bottom-4 left-4 flex items-center gap-2 bg-[#1f9d55] px-3.5 py-2.5 text-sm font-extrabold tracking-[0.08em] text-white uppercase">
                 <IconCheckLine />
-                Cara verificada
+                {phase.name === "identified" && phase.byPin ? "PIN y foto confirmados" : "Cara verificada"}
               </div>
             )}
           </div>
@@ -866,6 +1020,26 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
           )}
 
           {phase.name === "verifying" && <Lead label="Verificando" title="Verificando identidad…" />}
+
+          {phase.name === "refining" && (
+            <Lead label="Un momento" title="Mira de frente, no te muevas" text="Estamos verificando tu rostro otra vez." />
+          )}
+
+          {phase.name === "pin" && (
+            <PinPanel
+              digits={phase.digits}
+              sending={phase.sending}
+              error={phase.error}
+              onDigits={(digits) => setPhase({ ...phase, digits, error: digits ? null : phase.error })}
+              onSubmit={(pin) => void submitPin(phase.session, pin)}
+              onCancel={() => leavePin(false)}
+              onRetryFace={() => leavePin(true)}
+            />
+          )}
+
+          {phase.name === "pinPhoto" && (
+            <PinPhotoPanel error={phase.error} onRetry={() => void takePinPhoto(phase.session)} onCancel={() => leavePin(false)} />
+          )}
 
           {phase.name === "identified" && (
             <div className="flex flex-col gap-[clamp(8px,1.8vh,20px)]">

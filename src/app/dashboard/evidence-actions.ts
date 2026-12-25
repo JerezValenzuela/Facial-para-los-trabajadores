@@ -5,6 +5,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { EVENT_LABEL, EVENT_ORDER, type AttendanceEventType } from "@/lib/attendance/events";
 import { formatPermission } from "@/lib/attendance/permissions";
 import { signedEvidenceUrls } from "@/lib/evidence";
+import { identification, identificationMethods } from "@/lib/pin/method";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { formatDateLabel, formatTime, isValidDateStr } from "@/lib/time";
 import { uuid } from "@/lib/validation";
@@ -24,6 +25,9 @@ export type EvidenceItem = {
   distance: number | null;
   faceUrl: string | null;
   sceneUrl: string | null;
+  /** Cómo se identificó (null = marcación anterior: no se guardaba). */
+  method: string | null;
+  methodReason: string | null;
   detail?: string;
 };
 
@@ -88,12 +92,13 @@ export async function getDayEvidenceAction(employeeId: string, date: string): Pr
       };
     };
 
+    const methods = await identificationMethods(supabase, employeeId, date);
     const items: EvidenceItem[] = EVENT_ORDER.map((type) => {
       const e = (events ?? []).find((x) => x.event_type === type);
       if (!e) {
         return {
           key: type, label: EVENT_LABEL[type], time: null, branchName: null, ip: null,
-          ipCheck: "sin_ip", ipBranchName: null, distance: null, faceUrl: null, sceneUrl: null,
+          ipCheck: "sin_ip", ipBranchName: null, distance: null, faceUrl: null, sceneUrl: null, method: null, methodReason: null,
         };
       }
       return {
@@ -105,6 +110,7 @@ export async function getDayEvidenceAction(employeeId: string, date: string): Pr
         distance: e.match_distance,
         faceUrl: e.evidence_path ? urls[e.evidence_path] ?? null : null,
         sceneUrl: e.scene_path ? urls[e.scene_path] ?? null : null,
+        ...identification(methods.get(type)),
       };
     });
     if (permission) {
@@ -117,6 +123,7 @@ export async function getDayEvidenceAction(employeeId: string, date: string): Pr
         distance: null,
         faceUrl: permission.evidence_path ? urls[permission.evidence_path] ?? null : null,
         sceneUrl: permission.scene_path ? urls[permission.scene_path] ?? null : null,
+        ...identification(methods.get("PERMISO")),
         detail: formatPermission({ kind: permission.kind, startTime: permission.start_time, hours: permission.hours }),
       });
     }

@@ -79,3 +79,28 @@ export const frontalBodySchema = z.object({
   device: deviceSchema,
   branchCode: z.string().regex(/^[a-z0-9-]{2,32}$/).optional(),
 });
+
+// ---------------------------------------------------------------------------
+// PIN de respaldo (rostro ambiguo). El PIN solo viaja en el cuerpo de la petición (HTTPS).
+// ---------------------------------------------------------------------------
+const pinBase = {
+  session: z.uuid(),
+  device: deviceSchema,
+  branchCode: z.string().regex(/^[a-z0-9-]{2,32}$/).optional(),
+};
+/** Capturas extra para intentar reconocer sin PIN. */
+export const pinRefineBodySchema = z.object({
+  ...pinBase,
+  descriptors: z.array(descriptorSchema).length(3),
+  thumbnail: z.string().max(90_000).optional(),
+  scene: z.string().max(135_000).optional(),
+});
+export const pinVerifyBodySchema = z.object({ ...pinBase, pin: z.string().regex(/^[0-9]{4}$/) });
+/** Foto de respaldo: obligatoria, con el rostro (para comprobar que es la misma persona). */
+export const pinPhotoBodySchema = z.object({
+  ...pinBase,
+  descriptors: z.array(descriptorSchema).length(2),
+  thumbnail: z.string().min(200).max(90_000),
+  scene: z.string().min(200).max(135_000),
+});
+export const pinCancelBodySchema = z.object(pinBase);

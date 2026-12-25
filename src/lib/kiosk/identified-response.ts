@@ -26,6 +26,11 @@ export async function respondIdentified(input: {
   scene?: string;
   /** Calendario laboral de hoy (null = migración pendiente: comportamiento anterior). */
   jornadaConfig?: JornadaConfig | null;
+  /**
+   * Confirmación con PIN: guarda la foto obligatoria y deja listo el ticket (en vez del paso
+   * de evidencia normal). Devuelve una respuesta de error, o null si todo quedó guardado.
+   */
+  confirmWithPhoto?: () => Promise<NextResponse | null>;
 }) {
   const { ticketId, match, branchId, settings, thumbnail, scene } = input;
   const db = supabaseAdmin();
@@ -70,33 +75,40 @@ export async function respondIdentified(input: {
     }
   }
 
-  // Evidencia si está habilitada: miniatura del rostro + foto completa de la escena.
-  let evidencePath: string | null = null;
-  let scenePath: string | null = null;
-  if (settings.evidence_enabled) {
-    const face = decodeJpegDataUrl(thumbnail);
-    const sceneJpeg = decodeJpegDataUrl(scene, SCENE_MAX_BYTES);
-    [evidencePath, scenePath] = await Promise.all([
-      face ? uploadEvidence("eventos", todayInTz(), face) : Promise.resolve(null),
-      sceneJpeg ? uploadEvidence("eventos", todayInTz(), sceneJpeg) : Promise.resolve(null),
-    ]);
+  /** Identificación facial: evidencia (si está habilitada) y ticket listo para confirmar. */
+  async function saveFacialTicket(): Promise<NextResponse | null> {
+    // Miniatura del rostro + foto completa de la escena.
+    let evidencePath: string | null = null;
+    let scenePath: string | null = null;
+    if (settings.evidence_enabled) {
+      const face = decodeJpegDataUrl(thumbnail);
+      const sceneJpeg = decodeJpegDataUrl(scene, SCENE_MAX_BYTES);
+      [evidencePath, scenePath] = await Promise.all([
+        face ? uploadEvidence("eventos", todayInTz(), face) : Promise.resolve(null),
+        sceneJpeg ? uploadEvidence("eventos", todayInTz(), sceneJpeg) : Promise.resolve(null),
+      ]);
+    }
+
+    const { error: upErr } = await db
+      .from("kiosk_challenges")
+      .update({
+        employee_id: match.employee_id,
+        match_distance: match.distance,
+        identified_at: new Date().toISOString(),
+        evidence_path: evidencePath,
+        scene_path: scenePath,
+        branch_id: branchId,
+      })
+      .eq("id", ticketId);
+    if (upErr) {
+      logError("kiosk-ticket", upErr);
+      return kioskError(503, "servicio", "Servicio no disponible. Intenta en un momento.");
+    }
+    return null;
   }
 
-  const { error: upErr } = await db
-    .from("kiosk_challenges")
-    .update({
-      employee_id: match.employee_id,
-      match_distance: match.distance,
-      identified_at: new Date().toISOString(),
-      evidence_path: evidencePath,
-      scene_path: scenePath,
-      branch_id: branchId,
-    })
-    .eq("id", ticketId);
-  if (upErr) {
-    logError("kiosk-ticket", upErr);
-    return kioskError(503, "servicio", "Servicio no disponible. Intenta en un momento.");
-  }
+  const failed = await (input.confirmWithPhoto ?? saveFacialTicket)();
+  if (failed) return failed;
 
   // Marcaciones de hoy → las 4 opciones (Entrar, Salir a almuerzo, Regresar, Salir) con su estado.
   // Y las de los últimos días → aviso si el último día trabajado quedó sin salida.

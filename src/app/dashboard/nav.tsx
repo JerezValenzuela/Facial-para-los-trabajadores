@@ -8,6 +8,7 @@ import {
   IconCalendar,
   IconMenu,
   IconClock,
+  IconScanFace,
   IconSettings,
   IconShield,
   IconStore,
@@ -21,6 +22,7 @@ const items = [
   { href: "/dashboard/sucursales", label: "Sucursales e IPs", Icon: IconStore },
   { href: "/dashboard/intentos", label: "Intentos fallidos", Icon: IconShield },
   { href: "/dashboard/alertas", label: "Alertas", Icon: IconBell },
+  { href: "/dashboard/configuracion-asistencia", label: "Configuración de asistencia", Icon: IconScanFace },
   { href: "/dashboard/configuracion", label: "Configuración", Icon: IconSettings },
 ] as const;
 
@@ -106,7 +108,7 @@ export function DashboardNav() {
               className="jc-nav-link relative z-[1] flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-300"
             >
               <Icon className="h-4 w-4" />
-              {label}
+              <span className="jc-nav-label">{label}</span>
             </Link>
           );
         })}
@@ -117,11 +119,11 @@ export function DashboardNav() {
 
 const byHref = (href: string) => items.find((i) => i.href === href)!;
 const mobileMain = ["/dashboard", "/dashboard/empleados", "/dashboard/intentos", "/dashboard/alertas"].map(byHref);
-const mobileMore = ["/dashboard/calendario", "/dashboard/sucursales", "/dashboard/configuracion"].map(byHref);
+const mobileMore = ["/dashboard/calendario", "/dashboard/configuracion-asistencia", "/dashboard/sucursales", "/dashboard/configuracion"].map(byHref);
 
 /**
  * Teléfono: barra inferior para usar con el pulgar (Asistencia, Empleados, Intentos, Alertas)
- * y «Más» con Calendario laboral, Sucursales y Configuración. Respeta la barra de inicio del iPhone.
+ * y «Más» con Calendario laboral, Configuración de asistencia, Sucursales y Configuración. Respeta la barra de inicio del iPhone.
  */
 export function MobileNav() {
   const pathname = usePathname();

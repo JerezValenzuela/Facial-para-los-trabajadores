@@ -7,6 +7,8 @@ import { defineConfig, devices } from "@playwright/test";
  */
 export default defineConfig({
   testDir: "./e2e",
+  // Las del PIN de respaldo usan su propio servidor de pruebas (playwright.pin.config.ts).
+  testIgnore: "pin/**",
   timeout: 60_000,
   retries: 0,
   reporter: [["list"]],

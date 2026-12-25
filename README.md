@@ -102,6 +102,7 @@ Copia `.env.example` a `.env.local` y complétalo. **`.env.local` nunca se sube 
 | `SUPABASE_SECRET_KEY` | Sí | Llave secreta (`sb_secret_…`). **Solo servidor.** Nunca en el cliente ni en logs |
 | `DEV_MODE` | Sí | `true` desactiva **solo** la restricción por IP (para probar desde casa). **En producción: `false`** |
 | `CRON_SECRET` | Sí | Secreto aleatorio (≥ 32 caracteres) que protege `/api/cron/*` |
+| `PIN_PEPPER` | No | Clave del PIN de respaldo, 32+ caracteres (`npm run crear-clave-pin`). Si falta, solo se apaga el PIN. Ver `docs/PIN_RESPALDO.md` |
 | `ALERTS_ENABLED` | Sí | `false`: las alertas se registran como “pendiente_envio” y **no se envía nada**. `true`: se envían |
 | `TELEGRAM_BOT_TOKEN` | Para alertas | Token del bot de Telegram |
 | `TELEGRAM_CHAT_ID` | Para alertas | Chat o grupo que recibe las alertas |

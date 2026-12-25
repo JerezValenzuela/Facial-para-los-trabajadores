@@ -1,9 +1,11 @@
 import { frontalBodySchema } from "@/lib/kiosk/schemas";
 import { kioskError, kioskGuard, logFailedAttempt, readJsonBody } from "@/lib/kiosk/guard";
-import { SAME_PERSON_MAX_DISTANCE, maxPairwiseDistance, meanDescriptor } from "@/lib/face/liveness";
+import { SAME_PERSON_MAX_DISTANCE, maxPairwiseDistance } from "@/lib/face/liveness";
 import { isFrontalBranch } from "@/lib/kiosk/frontal";
 import { respondIdentified } from "@/lib/kiosk/identified-response";
 import { kioskExtraEmployees, kioskJornadaConfig } from "@/lib/kiosk/jornada-kiosk";
+import { respondAmbiguous } from "@/lib/kiosk/pin-session";
+import { recognizeFace } from "@/lib/kiosk/recognize";
 import { getSettings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { logError } from "@/lib/log";
@@ -77,21 +79,16 @@ export async function POST(req: Request) {
   // Calendario laboral: también reconoce a quien tiene hoy jornada autorizada en esta
   // sucursal (ej. un trabajador de otra sucursal que cubre el domingo). La BD revalida al marcar.
   const jornadaConfig = await kioskJornadaConfig(db);
-  const extraIds = kioskExtraEmployees(jornadaConfig, ctx.branchId);
-  const { data: matches, error: mErr } = await db.rpc("kiosk_match_face", {
-    p_descriptor: JSON.stringify(meanDescriptor(descriptors)),
-    p_limit: 3,
-    p_branch_id: ctx.branchId,
-    ...(extraIds.length ? { p_extra_employee_ids: extraIds } : {}),
-  });
-  if (mErr) {
-    logError("kiosk-frontal-match", mErr);
-    return kioskError(503, "servicio", "Servicio no disponible. Intenta en un momento.");
-  }
   const threshold = settings.face_match_threshold;
-  const best = matches?.[0];
-  const under = (matches ?? []).filter((m) => m.distance < threshold);
-  if (under.length === 0) {
+  const decision = await recognizeFace(db, {
+    descriptors,
+    branchId: ctx.branchId,
+    extraEmployeeIds: kioskExtraEmployees(jornadaConfig, ctx.branchId),
+    threshold,
+  });
+  if (!decision) return kioskError(503, "servicio", "Servicio no disponible. Intenta en un momento.");
+  if (decision.kind === "unknown") {
+    const best = decision.best;
     await logFailedAttempt({
       ...base,
       reason: "cara_desconocida",
@@ -105,20 +102,20 @@ export async function POST(req: Request) {
       "No te reconocimos. Acércate, mejora la luz e intenta otra vez. Si eres nuevo, pide al administrador que registre tu rostro.",
     );
   }
-  if (under.length > 1) {
+  if (decision.kind === "ambiguous") {
     await logFailedAttempt({
       ...base,
       reason: "ambiguedad",
       thumbnail,
-      distance: under[0].distance,
-      details: { umbral: threshold, distancias: under.map((m) => Number(m.distance.toFixed(3))), flujo: "frente" },
+      distance: decision.candidates[0].distance,
+      details: { umbral: threshold, distancias: decision.candidates.map((m) => Number(m.distance.toFixed(3))), flujo: "frente" },
     });
-    return kioskError(409, "ambiguo", "No pudimos identificarte con certeza. Intenta de nuevo con mejor iluminación.");
+    return respondAmbiguous({ ctx, challengeId: ch.id, branchId: ctx.branchId, decision, descriptors });
   }
   return respondIdentified({
     jornadaConfig,
     ticketId: ch.id,
-    match: under[0],
+    match: decision.match,
     branchId: ctx.branchId,
     settings,
     thumbnail,

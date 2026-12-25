@@ -1060,6 +1060,12 @@ function EvidenceModal({ selected, onClose }: { selected: Selected; onClose: () 
                   </div>
                   {i.detail && <p className="text-sky-800">{i.detail}</p>}
                   <p className="text-slate-500">Sucursal: {i.branchName ?? "—"}</p>
+                  {i.method && (
+                    <p className="text-slate-700">
+                      Identificación: <span className="font-medium">{i.method}</span>
+                      {i.methodReason && <span className="block text-[13px] text-slate-500">Motivo: {i.methodReason}</span>}
+                    </p>
+                  )}
                   <p className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs text-slate-500">IP {i.ip ?? "—"}</span>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${IP_CHECK[i.ipCheck].cls}`}>
