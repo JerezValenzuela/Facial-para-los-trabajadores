@@ -25,7 +25,8 @@ import { KIOSK_ACTION_LABEL, type AttendanceEventType, type KioskOption } from "
 import { formatPermissionHours, permissionEnd, PERMISSION_HOUR_OPTIONS } from "@/lib/attendance/permissions";
 import { ForgotExitWarning } from "./forgot-exit-warning";
 import { PinPanel, PinPhotoPanel } from "./pin-panels";
-import { geoHeader, startLocation } from "./location";
+import { geoHeader, startLocation, type LocationIssue, type LocationTracker } from "./location";
+import { LocationNotice } from "./location-notice";
 import { GEO_HEADER } from "@/lib/kiosk/geofence";
 import {
   IconAlertLine,
@@ -206,6 +207,8 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
   /** Confirmación con PIN abierta y aún sin marcar: al abandonar se cierra y se borra su foto. */
   const pinSessionRef = useRef<string | null>(null);
   const [frontalMode, setFrontalMode] = useState(false);
+  const locationRef = useRef<LocationTracker | null>(null);
+  const [locationIssue, setLocationIssue] = useState<LocationIssue>(null);
 
   const [phase, setPhase] = useState<Phase>({ name: "boot", note: "Iniciando…" });
   const [hint, setHint] = useState("Acércate a la cámara para marcar");
@@ -753,7 +756,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     let stream: MediaStream | null = null;
     let busy = false;
     let wakeLock: { release: () => Promise<void> } | null = null;
-    let geo: ReturnType<typeof startLocation> | null = null;
+    let geo: LocationTracker | null = null;
 
     (async () => {
       const signals = deviceSignals();
@@ -769,7 +772,8 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
       }
 
       setPhase({ name: "boot", note: "Verificando este equipo…" });
-      geo = startLocation(() => void api("/api/kiosk/location", { device: signals, branchCode }));
+      geo = startLocation(() => void api("/api/kiosk/location", { device: signals, branchCode }), setLocationIssue);
+      locationRef.current = geo;
       await geo.first(FIRST_LOCATION_MS);
       if (cancelled) return;
       let status = await api("/api/kiosk/status", { device: signals, branchCode });
@@ -985,6 +989,12 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
 
         {/* Columna derecha: instrucciones o botones */}
         <section className="flex min-h-0 flex-col justify-center gap-[clamp(16px,3vh,28px)] overflow-y-auto px-[clamp(20px,3vw,48px)] py-[clamp(12px,3vh,48px)]">
+          {locationIssue && (phase.name === "idle" || phase.name === "boot" || phase.name === "blocked") && (
+            <div className="mx-auto w-full max-w-xl">
+              <LocationNotice issue={locationIssue} onRequest={() => locationRef.current?.request()} />
+            </div>
+          )}
+
           {phase.name === "blocked" && (
             <div className="mx-auto w-full max-w-xl border-2 border-[#201e1d] bg-white p-8 shadow-[6px_6px_0_#201e1d]">
               <div className="flex h-16 w-16 items-center justify-center border-2 border-[#201e1d] bg-[#ec3013] text-white">
