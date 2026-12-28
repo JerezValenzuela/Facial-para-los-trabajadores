@@ -25,6 +25,8 @@ import { KIOSK_ACTION_LABEL, type AttendanceEventType, type KioskOption } from "
 import { formatPermissionHours, permissionEnd, PERMISSION_HOUR_OPTIONS } from "@/lib/attendance/permissions";
 import { ForgotExitWarning } from "./forgot-exit-warning";
 import { PinPanel, PinPhotoPanel } from "./pin-panels";
+import { geoHeader, startLocation } from "./location";
+import { GEO_HEADER } from "@/lib/kiosk/geofence";
 import {
   IconAlertLine,
   IconArrowLeft,
@@ -110,6 +112,10 @@ const PRESENCE_FRAMES = 6;
 const PIN_IDLE_MS = 20_000;
 /** PIN: segundos sin ver un rostro (mirar el teclado no cuenta como irse). */
 const PIN_AWAY_MS = 10_000;
+/** Cuánto se espera la primera ubicación antes de seguir sin ella. */
+const FIRST_LOCATION_MS = 4_000;
+/** Respuestas de la cerca GPS: el kiosco reintenta solo. */
+const GEO_CODES = ["sin_ubicacion", "ubicacion_dudosa", "fuera_de_zona"];
 /** Tiempo máximo para conseguir una foto con un solo rostro claro. */
 const PIN_PHOTO_MS = 6_000;
 
@@ -119,7 +125,7 @@ async function api(path: string, body: unknown): Promise<ApiResult> {
   try {
     const res = await fetch(path, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", [GEO_HEADER]: geoHeader() },
       body: JSON.stringify(body),
       cache: "no-store",
     });
@@ -747,6 +753,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     let stream: MediaStream | null = null;
     let busy = false;
     let wakeLock: { release: () => Promise<void> } | null = null;
+    let geo: ReturnType<typeof startLocation> | null = null;
 
     (async () => {
       const signals = deviceSignals();
@@ -762,7 +769,15 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
       }
 
       setPhase({ name: "boot", note: "Verificando este equipo…" });
-      const status = await api("/api/kiosk/status", { device: signals, branchCode });
+      geo = startLocation(() => void api("/api/kiosk/location", { device: signals, branchCode }));
+      await geo.first(FIRST_LOCATION_MS);
+      if (cancelled) return;
+      let status = await api("/api/kiosk/status", { device: signals, branchCode });
+      while (!cancelled && !status.ok && GEO_CODES.includes(String(status.data.code))) {
+        setPhase({ name: "blocked", title: "Ubicación del equipo", message: `${String(status.data.message)} Reintentando…` });
+        await new Promise((res) => window.setTimeout(res, 5_000));
+        status = await api("/api/kiosk/status", { device: signals, branchCode });
+      }
       if (cancelled) return;
       if (!status.ok) {
         const code = String(status.data.code ?? "");
@@ -823,6 +838,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
 
     return () => {
       cancelled = true;
+      geo?.stop();
       cancelAnimationFrame(raf);
       stopCamera(stream);
       // Salió de la pantalla a mitad de la confirmación: se cierra (y se borra su foto).

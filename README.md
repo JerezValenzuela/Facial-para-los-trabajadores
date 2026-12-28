@@ -64,7 +64,8 @@ Stack: Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Post
 - **Hora oficial = `now()` del servidor de base de datos.** La fecha laboral (`work_date`) se calcula por trigger en `America/Guayaquil`.
 - **Rate limiting en Postgres**: funciona aunque Vercel ejecute varias instancias en paralelo.
 - **RLS en las 12 tablas.** Las funciones de administración son `SECURITY INVOKER`, así que RLS también decide dentro de ellas. Las funciones del kiosco y del cron solo las puede ejecutar `service_role`.
-- **CSP con nonce por petición**, más HSTS, `X-Frame-Options: DENY` y `Permissions-Policy` (la cámara solo se permite en el propio sitio).
+- **CSP con nonce por petición**, más HSTS, `X-Frame-Options: DENY` y `Permissions-Policy` (cámara y ubicación solo se permiten en el propio sitio).
+- **Cerca GPS del kiosco** (`kiosk_geofence.mode`): `medir` solo registra la ubicación de cada computadora; `bloquear` exige estar a 100 m de una ferretería; `apagado` la ignora. Se cambia en la base, sin volver a publicar.
 
 ---
 

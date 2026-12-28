@@ -6,6 +6,7 @@ import { detectMobile, type DeviceSignals } from "@/lib/security/device";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getSettings } from "@/lib/settings";
+import { checkGeofence } from "@/lib/kiosk/geofence-server";
 import { decodeJpegDataUrl, uploadEvidence } from "@/lib/evidence";
 import { todayInTz } from "@/lib/time";
 import { logError } from "@/lib/log";
@@ -65,7 +66,7 @@ export async function logFailedAttempt(input: {
 }
 
 type GuardOptions = {
-  route: "status" | "challenge" | "identify" | "mark" | "frontal" | "pin-refine" | "pin-verify" | "pin-photo" | "pin-cancel";
+  route: "status" | "challenge" | "identify" | "mark" | "frontal" | "pin-refine" | "pin-verify" | "pin-photo" | "pin-cancel" | "location";
   /** Peticiones permitidas por minuto y por IP. */
   perMinute: number;
   device?: DeviceSignals;
@@ -81,6 +82,7 @@ type GuardOptions = {
  *  2. Rate limiting por IP (en Postgres)
  *  3. Bloqueo de celulares/tablets (capa extra)
  *  4. IP autorizada para una sucursal (desactivado SOLO con DEV_MODE=true)
+ *  5. Cercanía GPS a una ferretería (solo bloquea con la cerca en modo "bloquear")
  */
 export async function kioskGuard(
   req: Request,
@@ -149,6 +151,16 @@ export async function kioskGuard(
     branchName = b?.name ?? null;
     branchCode = b?.code ?? null;
   }
+
+  const blocked = await checkGeofence(req, {
+    route: opts.route,
+    ip,
+    userAgent,
+    branchId: resolved,
+    // Cancelar (llega sin cabeceras) y reportar la ubicación nunca se bloquean.
+    enforce: opts.route !== "pin-cancel" && opts.route !== "location",
+  });
+  if (blocked) return { ok: false, response: kioskError(403, blocked.code, blocked.message) };
 
   return { ok: true, ctx: { ip, userAgent: userAgent.slice(0, 400), branchId: resolved, branchName, branchCode, devMode } };
 }

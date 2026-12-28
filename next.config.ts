@@ -6,10 +6,11 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // La cámara solo se permite en este mismo origen; todo lo demás, bloqueado.
+  // Cámara y ubicación solo en este mismo origen (la ubicación, para la cerca del
+  // kiosco); todo lo demás, bloqueado.
   {
     key: "Permissions-Policy",
-    value: "camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+    value: "camera=(self), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()",
   },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },

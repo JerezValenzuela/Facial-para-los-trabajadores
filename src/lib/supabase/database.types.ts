@@ -281,6 +281,8 @@ export type Database = {
           code: string
           created_at: string
           id: string
+          latitude: number | null
+          longitude: number | null
           name: string
           updated_at: string
         }
@@ -290,6 +292,8 @@ export type Database = {
           code: string
           created_at?: string
           id?: string
+          latitude?: number | null
+          longitude?: number | null
           name: string
           updated_at?: string
         }
@@ -299,6 +303,8 @@ export type Database = {
           code?: string
           created_at?: string
           id?: string
+          latitude?: number | null
+          longitude?: number | null
           name?: string
           updated_at?: string
         }
@@ -817,6 +823,87 @@ export type Database = {
           hits?: number
           key?: string
           window_start?: string
+        }
+        Relationships: []
+      }
+      kiosk_geofence: {
+        Row: {
+          id: number
+          max_accuracy_m: number
+          mode: string
+          radius_m: number
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          max_accuracy_m?: number
+          mode?: string
+          radius_m?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          max_accuracy_m?: number
+          mode?: string
+          radius_m?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      kiosk_locations: {
+        Row: {
+          accuracy_m: number | null
+          age_s: number | null
+          allowed: boolean
+          branch_id: string | null
+          created_at: string
+          distance_m: number | null
+          geo_status: string
+          id: number
+          ip: unknown | null
+          latitude: number | null
+          longitude: number | null
+          mode: string
+          nearest_branch_id: string | null
+          route: string
+          user_agent: string | null
+          verdict: string
+        }
+        Insert: {
+          accuracy_m?: number | null
+          age_s?: number | null
+          allowed: boolean
+          branch_id?: string | null
+          created_at?: string
+          distance_m?: number | null
+          geo_status: string
+          id?: number
+          ip?: unknown | null
+          latitude?: number | null
+          longitude?: number | null
+          mode: string
+          nearest_branch_id?: string | null
+          route: string
+          user_agent?: string | null
+          verdict: string
+        }
+        Update: {
+          accuracy_m?: number | null
+          age_s?: number | null
+          allowed?: boolean
+          branch_id?: string | null
+          created_at?: string
+          distance_m?: number | null
+          geo_status?: string
+          id?: number
+          ip?: unknown | null
+          latitude?: number | null
+          longitude?: number | null
+          mode?: string
+          nearest_branch_id?: string | null
+          route?: string
+          user_agent?: string | null
+          verdict?: string
         }
         Relationships: []
       }
