@@ -81,7 +81,13 @@ function Toggle({ name, label, help, checked }: { name: string; label: string; h
   );
 }
 
-export function SettingsForm({ values }: { values: SettingsValues }) {
+export function SettingsForm({
+  values,
+  geofence,
+}: {
+  values: SettingsValues;
+  geofence: { block: boolean; radiusM: number } | null;
+}) {
   const [state, action] = useActionState(updateSettingsAction, initialActionResult);
   const fe = !state.ok ? state.fieldErrors : undefined;
 
@@ -202,6 +208,21 @@ export function SettingsForm({ values }: { values: SettingsValues }) {
         <NumberField name="evidence_retention_days" label="Borrar fotos con más de (días)" value={values.evidence_retention_days} min={1} max={730}
           help="Ej.: 90 = se guardan unos 3 meses. Mínimo 1, máximo 730 (2 años)." error={fe?.evidence_retention_days} />
       </Section>
+
+      {geofence && (
+        <Section
+          title="Ubicación al marcar (GPS)"
+          description={`Cerca de ${geofence.radiusM} m alrededor de Pucará y Rumicucho.`}
+        >
+          <input type="hidden" name="geofence_present" value="1" />
+          <Toggle
+            name="geofence_block"
+            label={`Solo permitir marcar a menos de ${geofence.radiusM} m`}
+            help="Apagado: se marca como siempre y solo se guarda la ubicación. Actívalo cuando las computadoras de las dos sucursales ya salgan dentro."
+            checked={geofence.block}
+          />
+        </Section>
+      )}
 
       <Section title="Alertas" description="Se registran siempre; se envían solo con ALERTS_ENABLED=true.">
         <Toggle name="alert_lunch_excess" label="Exceso de almuerzo al regresar" checked={values.alert_lunch_excess} />

@@ -8,6 +8,7 @@ import { friendlyDbError } from "@/lib/db-errors";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { logError } from "@/lib/log";
 import { todayInTz } from "@/lib/time";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export async function updateSettingsAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   try {
@@ -69,6 +70,30 @@ export async function updateSettingsAction(_prev: ActionResult, formData: FormDa
         if (JSON.stringify(prev) !== JSON.stringify(v)) changes[k] = { antes: prev, despues: v };
       }
     }
+    // Cerca GPS del kiosco (tabla aparte). Apagar el bloqueo deja la medición activa.
+    if (formData.get("geofence_present") === "1") {
+      const block = formData.get("geofence_block") === "on";
+      const admin = supabaseAdmin();
+      const { data: fence, error: readError } = await admin
+        .from("kiosk_geofence")
+        .select("mode")
+        .eq("id", 1)
+        .maybeSingle();
+      if (readError || !fence) {
+        logError("configuracion-cerca", readError ?? new Error("sin configuración"));
+        return { ok: false, error: "No se pudo leer la cerca GPS. Intenta de nuevo." };
+      }
+      if (block !== (fence.mode === "bloquear")) {
+        const mode = block ? "bloquear" : "medir";
+        const { error: fenceError } = await admin
+          .from("kiosk_geofence")
+          .update({ mode, updated_at: new Date().toISOString() })
+          .eq("id", 1);
+        if (fenceError) return { ok: false, error: friendlyDbError(fenceError) };
+        changes.cerca_gps = { antes: fence.mode, despues: mode };
+      }
+    }
+
     await supabase.from("audit_log").insert({
       actor_id: user.id,
       action: "actualizar_configuracion",
