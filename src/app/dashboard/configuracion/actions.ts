@@ -5,7 +5,7 @@ import { requireAdminSession, UnauthorizedError } from "@/lib/auth";
 import { type ActionResult, zodFieldErrors } from "@/lib/action-result";
 import { settingsSchema } from "@/lib/validation";
 import { friendlyDbError } from "@/lib/db-errors";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, withTolerancesFor } from "@/lib/settings";
 import { logError } from "@/lib/log";
 import { todayInTz } from "@/lib/time";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -40,7 +40,13 @@ export async function updateSettingsAction(_prev: ActionResult, formData: FormDa
     }
     const data = { ...parsed.data, work_days: [...new Set(parsed.data.work_days)].sort(), updated_by: user.id };
 
-    const { data: before } = await supabase.from("settings").select("*").eq("id", 1).maybeSingle();
+    const [{ data: saved }, { data: periods, error: periodsError }] = await Promise.all([
+      supabase.from("settings").select("*").eq("id", 1).maybeSingle(),
+      supabase.from("tolerance_periods").select("starts_on, entry_tolerance_minutes, lunch_tolerance_minutes"),
+    ]);
+    if (periodsError) return { ok: false, error: friendlyDbError(periodsError) };
+    // "Antes" = lo que muestra el formulario: las tolerancias que rigen hoy.
+    const before = saved && withTolerancesFor(saved, periods, todayInTz());
     const { error } = await supabase.from("settings").update(data).eq("id", 1);
     if (error) return { ok: false, error: friendlyDbError(error) };
 

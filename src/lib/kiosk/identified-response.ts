@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { kioskError } from "@/lib/kiosk/guard";
 import { kioskOptions, lunchAllowedToday } from "@/lib/attendance/events";
 import { FORGOT_EXIT_LOOKBACK_DAYS, findForgottenExit, forgottenExitDayLabel } from "@/lib/attendance/forgot-exit";
+import { toleranceNoticeFor } from "@/lib/attendance/tolerance-notice";
 import type { Settings } from "@/lib/settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { decodeJpegDataUrl, SCENE_MAX_BYTES, uploadEvidence } from "@/lib/evidence";
@@ -154,6 +155,8 @@ export async function respondIdentified(input: {
     // Sugerido = el primero que se puede marcar ahora (ej. sábado tras Entrar: Salir).
     suggested: options.find((o) => o.status === "available")?.event ?? null,
     forgotExit: forgottenDay ? { date: forgottenDay, label: forgottenExitDayLabel(forgottenDay, today) } : null,
+    // Aviso del cambio de tolerancia: solo el 1 y el 2 de enero de 2027.
+    toleranceNotice: toleranceNoticeFor(today),
     ticketTtlSeconds: 60,
   });
 }

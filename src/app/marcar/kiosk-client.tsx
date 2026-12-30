@@ -23,7 +23,9 @@ import { detectMobile, type DeviceSignals } from "@/lib/security/device";
 import Link from "next/link";
 import { KIOSK_ACTION_LABEL, type AttendanceEventType, type KioskOption } from "@/lib/attendance/events";
 import { formatPermissionHours, permissionEnd, PERMISSION_HOUR_OPTIONS } from "@/lib/attendance/permissions";
+import type { ToleranceNotice } from "@/lib/attendance/tolerance-notice";
 import { ForgotExitWarning } from "./forgot-exit-warning";
+import { ToleranceChangeNotice } from "./tolerance-change-notice";
 import { PinPanel, PinPhotoPanel } from "./pin-panels";
 import { geoHeader, startLocation, type LocationIssue, type LocationTracker } from "./location";
 import { LocationNotice } from "./location-notice";
@@ -54,6 +56,9 @@ type IdentifiedPhase = {
   byPin: boolean;
 };
 
+/** Aviso "la tolerancia cambia de 5 a 3 minutos" antes de las opciones (solo 1 y 2 de enero de 2027). */
+type TolerancePhase = { name: "tolerance"; firstName: string; notice: ToleranceNotice; next: IdentifiedPhase };
+
 type Phase =
   | { name: "boot"; note: string }
   | { name: "blocked"; title: string; message: string }
@@ -70,7 +75,8 @@ type Phase =
   | { name: "pinPhoto"; session: string; error: string | null }
   | IdentifiedPhase
   /** Aviso rojo "olvidaste marcar tu salida" antes de mostrar las opciones. */
-  | { name: "reminder"; dayLabel: string; next: IdentifiedPhase }
+  | { name: "reminder"; dayLabel: string; next: IdentifiedPhase | TolerancePhase }
+  | TolerancePhase
   | { name: "marking"; firstName: string; label: string }
   | { name: "success"; firstName: string; title: string; time: string; info: string | null; warn: boolean }
   | {
@@ -100,6 +106,8 @@ type ChallengeState = {
 const CHALLENGE_TIMEOUT_MS = 20_000;
 /** Duración del aviso "olvidaste marcar tu salida" (luego aparecen las opciones). */
 const FORGOT_EXIT_REMINDER_SECONDS = 5;
+/** Duración del aviso del cambio de tolerancia. */
+const TOLERANCE_NOTICE_SECONDS = 7;
 /** Tiempo para elegir la marcación; si se acaba, hay que volver a escanear el rostro. */
 const CHOICE_SECONDS = 15;
 /** Segundos EXTRA para elegir cuando antes salió el aviso rojo (15 + 20 = 35). */
@@ -254,13 +262,14 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     if (phase.name === "success") ms = SUCCESS_DISPLAY_MS;
     else if (phase.name === "notice") ms = NOTICE_DISPLAY_MS;
     else if (phase.name === "reminder") ms = FORGOT_EXIT_REMINDER_SECONDS * 1000;
+    else if (phase.name === "tolerance") ms = TOLERANCE_NOTICE_SECONDS * 1000;
     else if (phase.name === "identified") ms = phase.seconds * 1000;
     else if (phase.name === "permission" && !phase.sending) ms = PERMISSION_TIMEOUT_MS;
     else if ((phase.name === "pin" && !phase.sending) || (phase.name === "pinPhoto" && phase.error)) ms = PIN_IDLE_MS;
     else if (phase.name === "challenge" || phase.name === "final") ms = CHALLENGE_TIMEOUT_MS;
     if (!ms) return;
     const id = window.setTimeout(() => {
-      if (phase.name === "reminder") {
+      if (phase.name === "reminder" || phase.name === "tolerance") {
         // Terminó el aviso: recién ahora empiezan los segundos para elegir. El tiempo
         // que no se vio la cara durante el aviso (se echan para atrás a leerlo) no
         // cuenta: si no, la regla de "se fue" cancelaba las opciones al instante.
@@ -528,16 +537,20 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
         seconds: CHOICE_SECONDS,
         byPin,
       };
+      const notice = d.toleranceNotice as ToleranceNotice | null | undefined;
+      /** Las opciones, o antes el aviso de tolerancia si hoy toca. */
+      const withNotice = (next: IdentifiedPhase): IdentifiedPhase | TolerancePhase =>
+        notice ? { name: "tolerance", firstName: employee.firstName, notice, next } : next;
       const forgot = d.forgotExit as { label?: string } | null | undefined;
       if (forgot?.label) {
         beep(false);
         setPhase({
           name: "reminder",
           dayLabel: forgot.label,
-          next: { ...identified, seconds: CHOICE_SECONDS + FORGOT_EXIT_EXTRA_SECONDS },
+          next: withNotice({ ...identified, seconds: CHOICE_SECONDS + FORGOT_EXIT_EXTRA_SECONDS }),
         });
       } else {
-        setPhase(identified);
+        setPhase(withNotice(identified));
       }
     } else if (d.status === "cooldown") {
       setPhase({
@@ -863,6 +876,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     phase.name === "identified" ||
     phase.name === "permission" ||
     phase.name === "reminder" ||
+    phase.name === "tolerance" ||
     phase.name === "marking" ||
     phase.name === "success";
   const frameBorder = inChallenge || phase.name === "pin"
@@ -1150,6 +1164,15 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
               firstName={phase.next.firstName}
               dayLabel={phase.dayLabel}
               seconds={FORGOT_EXIT_REMINDER_SECONDS}
+            />
+          )}
+
+          {phase.name === "tolerance" && (
+            <ToleranceChangeNotice
+              firstName={phase.firstName}
+              from={phase.notice.from}
+              to={phase.notice.to}
+              seconds={TOLERANCE_NOTICE_SECONDS}
             />
           )}
 

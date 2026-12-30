@@ -1,6 +1,8 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
+import { toleranceFor, type TolerancePeriod } from "@/lib/attendance/tolerance";
+import { todayInTz } from "@/lib/time";
 
 export type Settings = Database["public"]["Tables"]["settings"]["Row"];
 
@@ -33,11 +35,27 @@ export const DEFAULT_SETTINGS: Settings = {
 let cache: { value: Settings; at: number } | null = null;
 const TTL_MS = 15_000;
 
-/** Configuración para rutas de servidor (kiosco, cron). Caché corta por instancia. */
+/** Misma configuración, con las tolerancias que rigen en `date` (tabla tolerance_periods). */
+export function withTolerancesFor(settings: Settings, periods: TolerancePeriod[] | null | undefined, date: string): Settings {
+  const tol = toleranceFor(periods, date, {
+    entry: settings.entry_tolerance_minutes,
+    lunch: settings.lunch_tolerance_minutes,
+  });
+  return { ...settings, entry_tolerance_minutes: tol.entry, lunch_tolerance_minutes: tol.lunch };
+}
+
+/**
+ * Configuración para rutas de servidor (kiosco, cron), con las tolerancias vigentes HOY.
+ * Caché corta por instancia.
+ */
 export async function getSettings(): Promise<Settings> {
   if (cache && Date.now() - cache.at < TTL_MS) return cache.value;
-  const { data } = await supabaseAdmin().from("settings").select("*").eq("id", 1).maybeSingle();
-  const value = data ?? DEFAULT_SETTINGS;
+  const db = supabaseAdmin();
+  const [{ data }, { data: periods }] = await Promise.all([
+    db.from("settings").select("*").eq("id", 1).maybeSingle(),
+    db.from("tolerance_periods").select("starts_on, entry_tolerance_minutes, lunch_tolerance_minutes"),
+  ]);
+  const value = withTolerancesFor(data ?? DEFAULT_SETTINGS, periods, todayInTz());
   cache = { value, at: Date.now() };
   return value;
 }
