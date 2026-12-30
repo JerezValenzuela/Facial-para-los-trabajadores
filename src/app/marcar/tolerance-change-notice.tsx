@@ -12,11 +12,14 @@ export function ToleranceChangeNotice({
   from,
   to,
   seconds,
+  isEntry,
 }: {
   firstName: string;
   from: number;
   to: number;
   seconds: number;
+  /** Le toca marcar la entrada (si no, el contador dice solo "Podrás marcar en"). */
+  isEntry: boolean;
 }) {
   const [left, setLeft] = useState(seconds);
   useEffect(() => {
@@ -32,34 +35,39 @@ export function ToleranceChangeNotice({
       role="alert"
       className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-y-auto bg-[#1747a6] px-6 py-6 text-center text-white"
     >
-      <p className="text-[clamp(22px,4vh,34px)] font-semibold text-white/90">Hola, {firstName}</p>
-      <h1 className="mt-2 max-w-6xl text-[clamp(30px,min(5vw,8vh),60px)] leading-tight font-black! tracking-tight">
+      <p className="text-[clamp(20px,3.6vh,32px)] font-semibold text-white/90">Hola, {firstName}</p>
+      <h1 className="mt-1 max-w-6xl text-[clamp(28px,min(5vw,7vh),56px)] leading-tight font-black! tracking-tight">
         La tolerancia de entrada cambió
       </h1>
 
-      <div className="mt-[clamp(18px,4vh,40px)] flex items-center justify-center gap-[clamp(14px,3vw,36px)]">
-        <div className="border-2 border-[#201e1d] bg-[#f3f2f2] px-[clamp(18px,3vw,40px)] py-[clamp(10px,2vh,20px)] text-[#201e1d]/60">
-          <p className="text-[clamp(14px,2vh,18px)] font-bold uppercase">Antes</p>
-          <p className="text-[clamp(44px,10vh,88px)] leading-none font-black tabular-nums line-through">{from}</p>
-          <p className="text-[clamp(16px,2.6vh,24px)] font-bold">minutos</p>
+      <div className="mt-[clamp(12px,2.6vh,28px)] flex items-center justify-center gap-[clamp(14px,2.4vw,30px)]">
+        <div className="border-2 border-[#201e1d] bg-[#f3f2f2] px-[clamp(16px,2.4vw,32px)] py-[clamp(8px,1.4vh,14px)] text-[#201e1d]/60">
+          <p className="text-[clamp(13px,1.8vh,16px)] font-bold uppercase">Antes</p>
+          <p className="text-[clamp(34px,7vh,60px)] leading-none font-black tabular-nums line-through">{from}</p>
+          <p className="text-[clamp(15px,2.2vh,20px)] font-bold">minutos</p>
         </div>
-        <p className="text-[clamp(36px,8vh,72px)] font-black" aria-hidden>
+        <p className="text-[clamp(30px,6vh,56px)] font-black" aria-hidden>
           →
         </p>
-        <div className="border-2 border-[#201e1d] bg-[#e8590c] px-[clamp(26px,4vw,56px)] py-[clamp(14px,3vh,28px)] text-white shadow-[8px_8px_0_#201e1d]">
-          <p className="text-[clamp(14px,2vh,18px)] font-bold uppercase">Ahora</p>
-          <p className="text-[clamp(64px,15vh,132px)] leading-none font-black tabular-nums">{to}</p>
-          <p className="text-[clamp(18px,3vh,28px)] font-extrabold">minutos</p>
+        <div className="border-2 border-[#201e1d] bg-[#e8590c] px-[clamp(22px,3vw,42px)] py-[clamp(10px,1.8vh,18px)] text-white shadow-[6px_6px_0_#201e1d]">
+          <p className="text-[clamp(13px,1.8vh,16px)] font-bold uppercase">Ahora</p>
+          <p className="text-[clamp(44px,9.5vh,84px)] leading-none font-black tabular-nums">{to}</p>
+          <p className="text-[clamp(16px,2.4vh,22px)] font-extrabold">minutos</p>
         </div>
       </div>
 
-      <p className="mt-[clamp(18px,4vh,40px)] max-w-3xl text-[clamp(18px,3.2vh,28px)] leading-snug font-medium">
+      <p className="mt-[clamp(12px,2.6vh,28px)] max-w-3xl text-[clamp(17px,2.8vh,24px)] leading-snug font-medium">
         Desde el <b>1 de enero de 2027</b> tienes <b>{to} minutos</b> después de tu hora de entrada. Pasado ese tiempo cuenta
         como atraso.
       </p>
-      <p className="mt-[clamp(16px,3.5vh,36px)] border-2 border-[#201e1d] bg-white px-6 py-2 text-xl font-extrabold text-[#201e1d] tabular-nums shadow-[6px_6px_0_#201e1d]">
-        Continuar en {left}…
-      </p>
+
+      <div className="mt-[clamp(14px,3vh,32px)] flex items-center gap-[clamp(16px,2.4vw,32px)] border-2 border-[#201e1d] bg-white px-[clamp(20px,3vw,44px)] py-[clamp(8px,1.6vh,16px)] text-[#201e1d] shadow-[8px_8px_0_#201e1d]">
+        <p className="max-w-[9em] text-left text-[clamp(20px,3.6vh,32px)] leading-tight font-extrabold">
+          {isEntry ? "Podrás marcar tu entrada en" : "Podrás marcar en"}
+        </p>
+        <p className="min-w-[0.7em] text-[clamp(84px,20vh,176px)] leading-none font-black tabular-nums">{left}</p>
+        <p className="text-[clamp(20px,3.6vh,32px)] font-extrabold">{left === 1 ? "segundo" : "segundos"}</p>
+      </div>
     </div>
   );
 }

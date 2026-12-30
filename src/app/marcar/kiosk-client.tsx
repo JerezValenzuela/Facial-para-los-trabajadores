@@ -23,7 +23,7 @@ import { detectMobile, type DeviceSignals } from "@/lib/security/device";
 import Link from "next/link";
 import { KIOSK_ACTION_LABEL, type AttendanceEventType, type KioskOption } from "@/lib/attendance/events";
 import { formatPermissionHours, permissionEnd, PERMISSION_HOUR_OPTIONS } from "@/lib/attendance/permissions";
-import type { ToleranceNotice } from "@/lib/attendance/tolerance-notice";
+import { TOLERANCE_NOTICE_SECONDS, type ToleranceNotice } from "@/lib/attendance/tolerance-notice";
 import { ForgotExitWarning } from "./forgot-exit-warning";
 import { ToleranceChangeNotice } from "./tolerance-change-notice";
 import { PinPanel, PinPhotoPanel } from "./pin-panels";
@@ -106,8 +106,6 @@ type ChallengeState = {
 const CHALLENGE_TIMEOUT_MS = 20_000;
 /** Duración del aviso "olvidaste marcar tu salida" (luego aparecen las opciones). */
 const FORGOT_EXIT_REMINDER_SECONDS = 5;
-/** Duración del aviso del cambio de tolerancia. */
-const TOLERANCE_NOTICE_SECONDS = 7;
 /** Tiempo para elegir la marcación; si se acaba, hay que volver a escanear el rostro. */
 const CHOICE_SECONDS = 15;
 /** Segundos EXTRA para elegir cuando antes salió el aviso rojo (15 + 20 = 35). */
@@ -1173,6 +1171,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
               from={phase.notice.from}
               to={phase.notice.to}
               seconds={TOLERANCE_NOTICE_SECONDS}
+              isEntry={phase.next.suggested === "ENTRADA"}
             />
           )}
 

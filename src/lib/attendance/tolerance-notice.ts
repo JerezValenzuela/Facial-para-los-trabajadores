@@ -5,6 +5,9 @@
  */
 export type ToleranceNotice = { from: number; to: number };
 
+/** Segundos que dura el aviso; al terminar aparecen los botones para marcar. */
+export const TOLERANCE_NOTICE_SECONDS = 4;
+
 export const TOLERANCE_CHANGE = {
   from: 5,
   to: 3,
