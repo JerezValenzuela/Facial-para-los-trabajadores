@@ -33,7 +33,7 @@ export function ToleranceChangeNotice({
       className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-y-auto bg-[#1747a6] px-6 py-6 text-center text-white"
     >
       <p className="text-[clamp(22px,4vh,34px)] font-semibold text-white/90">Hola, {firstName}</p>
-      <h1 className="mt-2 max-w-4xl text-[clamp(30px,min(5vw,8vh),60px)] leading-tight font-black tracking-tight">
+      <h1 className="mt-2 max-w-4xl text-[clamp(30px,min(5vw,8vh),60px)] leading-tight font-black! tracking-tight">
         La tolerancia de entrada cambió
       </h1>
 
