@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { requireAdminSession } from "@/lib/auth";
-import { REASON_LABEL, SUSPICIOUS_REASONS } from "@/lib/labels";
+import { attemptLabel, REASON_LABEL, SUSPICIOUS_REASONS } from "@/lib/labels";
 import { signedEvidenceUrls } from "@/lib/evidence";
 import { addDays, formatDateTime, isValidDateStr, todayInTz, utcBoundsForDates } from "@/lib/time";
 import { Badge, EmptyState, PageHeader } from "@/components/ui";
@@ -118,7 +118,7 @@ export default async function FailedAttemptsPage(props: PageProps<"/dashboard/in
                     <p className="text-xs text-slate-500">
                       {formatDateTime(a.occurred_at)} · {a.branch_id ? branchName.get(a.branch_id) ?? "—" : "—"}
                     </p>
-                    <p className="mt-1 text-[13px] font-medium text-slate-700">{REASON_LABEL[a.reason]}</p>
+                    <p className="mt-1 text-[13px] font-medium text-slate-700">{attemptLabel(a.reason, a.details)}</p>
                   </div>
                 </div>
                 <details className="jc-card-more">
@@ -162,7 +162,7 @@ export default async function FailedAttemptsPage(props: PageProps<"/dashboard/in
                 <tr key={a.id} className={SUSPICIOUS_REASONS.includes(a.reason) ? "bg-red-50/50" : ""}>
                   <td className="td font-mono text-xs">{formatDateTime(a.occurred_at)}</td>
                   <td className="td">
-                    <Badge tone={SUSPICIOUS_REASONS.includes(a.reason) ? "red" : "gray"}>{REASON_LABEL[a.reason]}</Badge>
+                    <Badge tone={SUSPICIOUS_REASONS.includes(a.reason) ? "red" : "gray"}>{attemptLabel(a.reason, a.details)}</Badge>
                   </td>
                   <td className="td font-mono text-xs">{String(a.ip ?? "—")}</td>
                   <td className="td">{a.branch_id ? branchName.get(a.branch_id) ?? "—" : "—"}</td>

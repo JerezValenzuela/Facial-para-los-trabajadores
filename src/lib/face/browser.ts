@@ -129,30 +129,82 @@ export function captureScene(video: HTMLVideoElement, width = 480, quality = 0.7
   return dataUrl.length > 125_000 ? canvas.toDataURL("image/jpeg", 0.5) : dataUrl;
 }
 
-/** Abre la cámara frontal. Lanza un Error con mensaje en español si falla. */
+/** Error de cámara con mensaje en español y motivo para el diagnóstico. */
+export class CameraError extends Error {
+  constructor(
+    message: string,
+    readonly problem: "camara_permiso" | "camara_no_encontrada" | "camara_ocupada" | "camara_sin_respuesta" | "camara_error",
+    /** Nombre técnico del navegador (ej. NotReadableError). */
+    readonly browserError?: string,
+  ) {
+    super(message);
+    this.name = "CameraError";
+  }
+}
+
+/** Tiempo máximo para que la cámara, ya con permiso, entregue la primera imagen. */
+const CAMERA_START_MS = 15_000;
+
+/** Rechaza si `work` no termina a tiempo (los controladores de cámara a veces nunca responden). */
+function withinCameraTime<T>(work: Promise<T>): Promise<T> {
+  let id = 0;
+  const limit = new Promise<never>((_, reject) => {
+    id = window.setTimeout(
+      () => reject(new CameraError("La cámara no responde. Revisa que el cable esté bien conectado.", "camara_sin_respuesta")),
+      CAMERA_START_MS,
+    );
+  });
+  return Promise.race([work, limit]).finally(() => window.clearTimeout(id));
+}
+
+/** ¿Ya se dio permiso? Si falta, se espera sin límite a que alguien responda la pregunta. */
+async function cameraAlreadyAllowed(): Promise<boolean> {
+  try {
+    return (await navigator.permissions.query({ name: "camera" as PermissionName })).state === "granted";
+  } catch {
+    return false;
+  }
+}
+
+/** Abre la cámara frontal. Lanza un CameraError con mensaje en español si falla. */
 export async function openCamera(video: HTMLVideoElement): Promise<MediaStream> {
   if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error("Este navegador no permite usar la cámara. Usa Chrome, Edge o Firefox actualizados.");
+    throw new CameraError("Este navegador no permite usar la cámara. Usa Chrome, Edge o Firefox actualizados.", "camara_error");
   }
   let stream: MediaStream;
+  const allowed = await cameraAlreadyAllowed();
+  const request = navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+  });
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
-    });
+    stream = await (allowed ? withinCameraTime(request) : request);
   } catch (e) {
+    // Si la cámara respondiera después del límite, se suelta: abierta sin usar bloquearía el siguiente intento.
+    void request.then(stopCamera, () => undefined);
+    if (e instanceof CameraError) throw e;
     const name = (e as { name?: string }).name;
-    if (name === "NotAllowedError") throw new Error("Permiso de cámara denegado. Habilítalo en el candado de la barra de direcciones.");
-    if (name === "NotFoundError") throw new Error("No se encontró ninguna cámara conectada.");
-    if (name === "NotReadableError") throw new Error("La cámara está siendo usada por otra aplicación.");
-    throw new Error("No se pudo abrir la cámara.");
+    if (name === "NotAllowedError")
+      throw new CameraError("Permiso de cámara denegado. Habilítalo en el candado de la barra de direcciones.", "camara_permiso", name);
+    if (name === "NotFoundError") throw new CameraError("No se encontró ninguna cámara conectada.", "camara_no_encontrada", name);
+    if (name === "NotReadableError") throw new CameraError("La cámara está siendo usada por otra aplicación.", "camara_ocupada", name);
+    throw new CameraError("No se pudo abrir la cámara.", "camara_error", name);
   }
-  video.srcObject = stream;
-  video.muted = true;
-  video.playsInline = true;
-  await video.play();
-  if (!video.videoWidth) {
-    await new Promise<void>((resolve) => video.addEventListener("loadedmetadata", () => resolve(), { once: true }));
+  try {
+    video.srcObject = stream;
+    video.muted = true;
+    video.playsInline = true;
+    await withinCameraTime(
+      (async () => {
+        await video.play();
+        if (!video.videoWidth) {
+          await new Promise<void>((resolve) => video.addEventListener("loadedmetadata", () => resolve(), { once: true }));
+        }
+      })(),
+    );
+  } catch (e) {
+    stopCamera(stream);
+    throw e instanceof CameraError ? e : new CameraError("No se pudo abrir la cámara.", "camara_error", (e as { name?: string }).name);
   }
   return stream;
 }

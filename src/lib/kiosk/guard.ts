@@ -66,7 +66,7 @@ export async function logFailedAttempt(input: {
 }
 
 type GuardOptions = {
-  route: "status" | "challenge" | "identify" | "mark" | "frontal" | "pin-refine" | "pin-verify" | "pin-photo" | "pin-cancel" | "location";
+  route: "status" | "challenge" | "identify" | "mark" | "frontal" | "pin-refine" | "pin-verify" | "pin-photo" | "pin-cancel" | "location" | "problem";
   /** Peticiones permitidas por minuto y por IP. */
   perMinute: number;
   device?: DeviceSignals;
@@ -157,8 +157,8 @@ export async function kioskGuard(
     ip,
     userAgent,
     branchId: resolved,
-    // Cancelar (llega sin cabeceras) y reportar la ubicación nunca se bloquean.
-    enforce: opts.route !== "pin-cancel" && opts.route !== "location",
+    // Cancelar (llega sin cabeceras), reportar la ubicación o avisar una falla nunca se bloquean.
+    enforce: opts.route !== "pin-cancel" && opts.route !== "location" && opts.route !== "problem",
   });
   if (blocked) return { ok: false, response: kioskError(403, blocked.code, blocked.message) };
 

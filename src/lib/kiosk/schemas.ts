@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LIVENESS } from "@/lib/face/liveness";
 import { EVENT_ORDER } from "@/lib/attendance/events";
+import { KIOSK_PROBLEMS } from "@/lib/kiosk/camera-watch";
 
 export const deviceSchema = z
   .object({
@@ -42,6 +43,17 @@ export const abortBodySchema = z.object({
   reason: z.enum(["tiempo_agotado", "sin_mirar_al_centro"]),
   stepIndex: z.number().int().min(0).max(5),
   frames: z.array(frameSchema).max(LIVENESS.maxFrames),
+  device: deviceSchema,
+  branchCode: z.string().regex(/^[a-z0-9-]{2,32}$/).optional(),
+});
+
+/** Falla de cámara o de escaneo en el kiosco (solo diagnóstico, sin fotos ni rostros). */
+export const problemBodySchema = z.object({
+  problem: z.enum(KIOSK_PROBLEMS),
+  /** Nombre técnico del error del navegador (ej. NotReadableError). */
+  error: z.string().regex(/^[A-Za-z]{1,40}$/).optional(),
+  attempt: z.number().int().min(1).max(100_000).optional(),
+  seconds: z.number().int().min(0).max(1_000_000).optional(),
   device: deviceSchema,
   branchCode: z.string().regex(/^[a-z0-9-]{2,32}$/).optional(),
 });

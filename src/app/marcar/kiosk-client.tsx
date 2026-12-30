@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
+  CameraError,
   cameraIsLive,
   captureScene,
   captureThumbnail,
@@ -30,6 +31,14 @@ import { PinPanel, PinPhotoPanel } from "./pin-panels";
 import { geoHeader, startLocation, type LocationIssue, type LocationTracker } from "./location";
 import { LocationNotice } from "./location-notice";
 import { GEO_HEADER } from "@/lib/kiosk/geofence";
+import {
+  checkCamera,
+  newCameraWatch,
+  newStuckWatch,
+  noteStuck,
+  retryDelayMs,
+  type KioskProblem,
+} from "@/lib/kiosk/camera-watch";
 import {
   IconAlertLine,
   IconArrowLeft,
@@ -123,6 +132,10 @@ const PIN_AWAY_MS = 10_000;
 const FIRST_LOCATION_MS = 4_000;
 /** Respuestas de la cerca GPS: el kiosco reintenta solo. */
 const GEO_CODES = ["sin_ubicacion", "ubicacion_dudosa", "fuera_de_zona"];
+/** Errores seguidos analizando la imagen antes de recargar la página (el motor gráfico se cayó). */
+const DETECT_ERRORS_MS = 15_000;
+/** Un rostro más chico que esto está de paso, no intentando marcar. */
+const STUCK_MIN_SIZE = 0.08;
 /** Tiempo máximo para conseguir una foto con un solo rostro claro. */
 const PIN_PHOTO_MS = 6_000;
 
@@ -214,6 +227,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
   const pinSessionRef = useRef<string | null>(null);
   const [frontalMode, setFrontalMode] = useState(false);
   const locationRef = useRef<LocationTracker | null>(null);
+  const stuckRef = useRef(newStuckWatch());
   const [locationIssue, setLocationIssue] = useState<LocationIssue>(null);
 
   const [phase, setPhase] = useState<Phase>({ name: "boot", note: "Iniciando…" });
@@ -649,6 +663,44 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     setPhase({ name: "idle" });
   }
 
+  /** Informa una falla del equipo al servidor (solo diagnóstico; si no hay internet, se pierde). */
+  const reportProblem = useEffectEvent((problem: KioskProblem, extra: { error?: string; attempt?: number; seconds?: number } = {}) => {
+    const error = extra.error && /^[A-Za-z]{1,40}$/.test(extra.error) ? extra.error : undefined;
+    void api("/api/kiosk/problem", { problem, ...extra, error, device: deviceRef.current, branchCode });
+  });
+
+  /** Alguien está delante pero no cumple para escanear: si dura, se anota el motivo. */
+  const trackStuck = useEffectEvent((now: number, size: number, problem: KioskProblem) => {
+    if (size < STUCK_MIN_SIZE) return;
+    const { watch, report } = noteStuck(stuckRef.current, now);
+    stuckRef.current = watch;
+    if (report) reportProblem(problem, { seconds: Math.round((now - watch.since) / 1000) });
+  });
+
+  /** El análisis del rostro falló a medias: sin esto la pantalla quedaría en «Verificando» para siempre. */
+  const scanFailed = useEffectEvent((e: unknown) => {
+    challengeRef.current = null;
+    reportProblem("deteccion", { error: (e as { name?: string } | null)?.name });
+    setPhase({
+      name: "notice",
+      tone: "error",
+      title: "No se pudo leer el rostro",
+      message: "Vuelve a ponerte frente a la cámara para intentarlo de nuevo.",
+    });
+  });
+
+  /**
+   * ¿Se puede volver a abrir la cámara ahora? Solo sin nadie a mitad de una marcación. Un reto
+   * de giros sí se corta: sin imagen no puede terminar (salvo si ya se está enviando).
+   */
+  const releaseForCamera = useEffectEvent((): boolean => {
+    if (phase.name === "idle") return true;
+    if (phase.name !== "challenge" && phase.name !== "final") return false;
+    if (challengeRef.current?.finishing) return false;
+    challengeRef.current = null;
+    return true;
+  });
+
   const onFrame = useEffectEvent((snap: FaceSnapshot | null) => {
     const now = monotonicNow();
     if (snap && snap.faces >= 1) lastSeenRef.current = now;
@@ -674,16 +726,19 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
       }
       if (snap.faces > 1) {
         presenceRef.current = 0;
+        trackStuck(now, snap.metrics.size, "escaneo_varias_personas");
         setHint("Solo una persona a la vez frente a la cámara");
         return;
       }
       if (snap.metrics.size < 0.15) {
         presenceRef.current = 0;
+        trackStuck(now, snap.metrics.size, "escaneo_lejos");
         setHint("Acércate un poco más");
         return;
       }
       if (Math.abs(snap.metrics.yaw) > 0.12 || snap.score < 0.6) {
         presenceRef.current = 0;
+        trackStuck(now, snap.metrics.size, "escaneo_no_mira_de_frente");
         setHint("Mira de frente a la cámara");
         return;
       }
@@ -691,8 +746,9 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
       setHint("Quédate quieto un momento…");
       if (presenceRef.current >= PRESENCE_FRAMES) {
         presenceRef.current = 0;
-        if (frontalRef.current) void frontalIdentify(snap);
-        else void startChallenge();
+        stuckRef.current = { ...stuckRef.current, seenAt: -Infinity };
+        if (frontalRef.current) frontalIdentify(snap).catch((e) => scanFailed(e));
+        else startChallenge().catch((e) => scanFailed(e));
       }
       return;
     }
@@ -754,7 +810,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     const yawBase = ch.frames.length ? ch.frames[0].yaw : 0;
     if (Math.abs(snap.metrics.yaw - yawBase) < 0.1) {
       ch.frontalCount += 1;
-      if (ch.frontalCount >= 3) void finishChallenge(snap);
+      if (ch.frontalCount >= 3) finishChallenge(snap).catch((e) => scanFailed(e));
     } else {
       ch.frontalCount = 0;
     }
@@ -766,8 +822,62 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
     let raf = 0;
     let stream: MediaStream | null = null;
     let busy = false;
+    let watchId = 0;
+    /** La cámara se está abriendo de nuevo: no se analiza ninguna imagen. */
+    let reopening = false;
     let wakeLock: { release: () => Promise<void> } | null = null;
     let geo: LocationTracker | null = null;
+    const pause = (ms: number) => new Promise((res) => window.setTimeout(res, ms));
+
+    /** Recarga la página solo si el servidor responde (sin internet quedaría en blanco). */
+    const reloadIfOnline = async () => {
+      const online = await fetch("/api/kiosk/time", { cache: "no-store" }).then((r) => r.ok, () => false);
+      if (online && !cancelled) window.location.reload();
+    };
+
+    /**
+     * Carga el reconocimiento y abre la cámara. Si falla, lo explica en pantalla, avisa al
+     * servidor (una vez por cada motivo distinto) y reintenta sola hasta lograrlo.
+     */
+    const startCamera = async (lost?: KioskProblem) => {
+      const startedAt = monotonicNow();
+      let reported = lost;
+      for (let attempt = 1; !cancelled; attempt++) {
+        try {
+          if (!faceapiRef.current) {
+            setPhase({ name: "boot", note: "Cargando reconocimiento facial…" });
+            faceapiRef.current = await loadFaceApi();
+          }
+          if (cancelled || !videoRef.current) return null;
+          setPhase({ name: "boot", note: "Abriendo la cámara…" });
+          const opened = await openCamera(videoRef.current);
+          if (cancelled) {
+            stopCamera(opened);
+            return null;
+          }
+          if (reported) reportProblem("recuperada", { attempt, seconds: Math.round((monotonicNow() - startedAt) / 1000) });
+          return opened;
+        } catch (e) {
+          if (cancelled) return null;
+          const camera = e instanceof CameraError ? e : null;
+          const problem: KioskProblem = camera?.problem ?? "modelos";
+          if (problem !== reported) {
+            reported = problem;
+            reportProblem(problem, { error: camera ? camera.browserError : (e as { name?: string } | null)?.name, attempt });
+          }
+          const wait = retryDelayMs(attempt);
+          setPhase({
+            name: "blocked",
+            title: camera ? "La cámara no abre" : "No se pudo iniciar",
+            message: `${camera?.message ?? "No se pudo cargar el reconocimiento facial. Revisa el internet del local."} Reintentando en ${wait / 1000} segundos…`,
+          });
+          await pause(wait);
+          // Un archivo que no cargó puede quedar así hasta recargar la página.
+          if (!camera && attempt >= 3) await reloadIfOnline();
+        }
+      }
+      return null;
+    };
 
     (async () => {
       const signals = deviceSignals();
@@ -810,51 +920,76 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
       frontalRef.current = Boolean(status.data.frontal);
       setFrontalMode(Boolean(status.data.frontal));
 
+      stream = await startCamera();
+      if (cancelled || !stream) return;
       try {
-        setPhase({ name: "boot", note: "Cargando reconocimiento facial…" });
-        const faceapi = await loadFaceApi();
-        if (cancelled || !videoRef.current) return;
-        faceapiRef.current = faceapi;
-        setPhase({ name: "boot", note: "Abriendo la cámara…" });
-        stream = await openCamera(videoRef.current);
-        if (cancelled) return stopCamera(stream);
-        try {
-          const nav = navigator as Navigator & { wakeLock?: { request(t: "screen"): Promise<{ release: () => Promise<void> }> } };
-          wakeLock = (await nav.wakeLock?.request("screen")) ?? null;
-        } catch {
-          // la pantalla puede apagarse; no es crítico
-        }
-        setPhase({ name: "idle" });
-
-        const loop = async () => {
-          if (cancelled) return;
-          const video = videoRef.current;
-          if (!busy && video && video.readyState >= 2) {
-            busy = true;
-            try {
-              onFrame(await detectFaces(faceapi, video));
-            } catch {
-              // cuadro perdido
-            }
-            busy = false;
-          }
-          raf = requestAnimationFrame(loop);
-        };
-        raf = requestAnimationFrame(loop);
-      } catch (e) {
-        if (cancelled) return;
-        setPhase({
-          name: "blocked",
-          title: "No se pudo iniciar",
-          message: e instanceof Error ? e.message : "Error al iniciar la cámara.",
-        });
+        const nav = navigator as Navigator & { wakeLock?: { request(t: "screen"): Promise<{ release: () => Promise<void> }> } };
+        wakeLock = (await nav.wakeLock?.request("screen")) ?? null;
+      } catch {
+        // la pantalla puede apagarse; no es crítico
       }
+      setPhase({ name: "idle" });
+
+      let failingSince: number | null = null;
+      const loop = async () => {
+        if (cancelled) return;
+        const video = videoRef.current;
+        const faceapi = faceapiRef.current;
+        // Con la cámara cortada queda congelado el último cuadro: nunca se analiza.
+        if (!busy && !reopening && faceapi && video && video.readyState >= 2 && cameraIsLive(video)) {
+          busy = true;
+          try {
+            const snap = await detectFaces(faceapi, video);
+            failingSince = null;
+            if (!reopening) onFrame(snap);
+          } catch (e) {
+            // Un cuadro perdido no importa; si fallan todos, el kiosco no reconocería a nadie.
+            const now = monotonicNow();
+            failingSince ??= now;
+            if (now - failingSince > DETECT_ERRORS_MS) {
+              failingSince = now;
+              reportProblem("deteccion", { error: (e as { name?: string } | null)?.name });
+              await reloadIfOnline();
+            }
+          }
+          busy = false;
+        }
+        raf = requestAnimationFrame(loop);
+      };
+      raf = requestAnimationFrame(loop);
+
+      // Vigila la cámara: si se desconecta o se congela, la vuelve a abrir sola.
+      let watch = newCameraWatch(monotonicNow());
+      watchId = window.setInterval(async () => {
+        const video = videoRef.current;
+        if (cancelled || reopening || !video) return;
+        const now = monotonicNow();
+        if (document.hidden) {
+          // Ventana minimizada: el navegador pausa el video, no es una falla.
+          watch = newCameraWatch(now);
+          return;
+        }
+        if (video.paused) void video.play().catch(() => undefined);
+        const seen = checkCamera(watch, now, cameraIsLive(video), video.currentTime);
+        watch = seen.watch;
+        if (!seen.problem || !releaseForCamera()) return;
+        reopening = true;
+        reportProblem(seen.problem);
+        stopCamera(stream);
+        stream = await startCamera(seen.problem);
+        if (cancelled) return stopCamera(stream);
+        presenceRef.current = 0;
+        watch = newCameraWatch(monotonicNow());
+        reopening = false;
+        setPhase({ name: "idle" });
+      }, 1_000);
     })();
 
     return () => {
       cancelled = true;
       geo?.stop();
       cancelAnimationFrame(raf);
+      window.clearInterval(watchId);
       stopCamera(stream);
       // Salió de la pantalla a mitad de la confirmación: se cierra (y se borra su foto).
       const session = pinSessionRef.current;

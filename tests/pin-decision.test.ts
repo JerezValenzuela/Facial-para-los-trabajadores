@@ -10,7 +10,7 @@ const pair = (a: number, b: number, fa?: number[], fb?: number[]) => [
   c("bea", b, { similar_to: ["ana"], ...(fb ? { frame_distances: fb } : {}) }),
 ];
 
-describe("regla de siempre (personas que no se parecen a nadie)", () => {
+describe("regla general (personas que no se parecen a nadie)", () => {
   it("nadie bajo el umbral → desconocido", () => {
     expect(decideIdentity([c("a", 0.5), c("b", 0.8)], T).kind).toBe("unknown");
     expect(decideIdentity([], T)).toEqual({ kind: "unknown", best: null });
@@ -19,9 +19,24 @@ describe("regla de siempre (personas que no se parecen a nadie)", () => {
     const d = decideIdentity([c("b", 0.51), c("a", 0.49)], T);
     expect(d.kind === "clear" && d.match.employee_id).toBe("a");
   });
-  it("dos bajo el umbral → ambiguo, sin importar la ventaja (igual que antes)", () => {
-    const d = decideIdentity([c("a", 0.2), c("b", 0.49)], T);
+  it("dos bajo el umbral, pero la primera gana con claridad → es ella", () => {
+    const d = decideIdentity([c("b", 0.49), c("a", 0.36)], T);
+    expect(d.kind === "clear" && d.match.employee_id).toBe("a");
+  });
+  it("dos bajo el umbral sin ventaja suficiente → ambiguo", () => {
+    const d = decideIdentity([c("a", 0.36), c("b", 0.36 + SIMILAR_MIN_MARGIN - 0.001)], T);
     expect(d).toMatchObject({ kind: "ambiguous", similar: false });
+  });
+  it("un solo fotograma sin ventaja → ambiguo, aunque el promedio alcance", () => {
+    const d = decideIdentity([c("a", 0.36, { frame_distances: [0.33, 0.33, 0.42] }), c("b", 0.49)], T);
+    expect(d.kind).toBe("ambiguous");
+  });
+  it("sin detalle por fotograma → ambiguo (igual que antes)", () => {
+    expect(decideIdentity([c("a", 0.2, { frame_distances: [] }), c("b", 0.49, { frame_distances: [] })], T).kind).toBe("ambiguous");
+  });
+  it("tres bajo el umbral: hay que ganarle a todas", () => {
+    expect(decideIdentity([c("a", 0.3), c("b", 0.45), c("d", 0.47)], T).kind).toBe("clear");
+    expect(decideIdentity([c("a", 0.3), c("b", 0.38), c("d", 0.47)], T).kind).toBe("ambiguous");
   });
 });
 

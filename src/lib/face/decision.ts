@@ -4,18 +4,19 @@
  * Distancia = diferencia entre dos rostros (menor = más parecidos). El umbral es el de
  * Configuración (hoy 0,50) y NO se cambia aquí.
  *
- * REGLA DE SIEMPRE (todos los trabajadores que no se parecen a nadie de su sucursal):
- *   nadie bajo el umbral → desconocido; una sola persona → es ella; dos o más → ambiguo.
+ * REGLA GENERAL (trabajadores que no se parecen a nadie de su sucursal):
+ *   nadie bajo el umbral → desconocido; una sola persona → es ella; dos o más → es la más
+ *   cercana SOLO si le gana con claridad a cada una de las otras; si no, ambiguo.
  *
- * REGLA ESTRICTA, solo entre personas PARECIDAS (sus rostros registrados están a menos del
- * umbral entre sí, o un administrador autorizó la pareja). Con ellas la regla de siempre no
- * sirve: casi siempre quedarían las dos bajo el umbral, y si solo queda una podría ser la
- * equivocada. Se identifica sin PIN únicamente si la ventaja sobre la otra persona es de al
- * menos SIMILAR_MIN_MARGIN en el promedio Y en cada fotograma por separado.
+ * REGLA ESTRICTA entre personas PARECIDAS (sus rostros registrados están a menos del umbral
+ * entre sí, o un administrador autorizó la pareja): la ventaja clara se exige SIEMPRE, aunque
+ * la otra persona haya quedado sobre el umbral, porque la única bajo él podría ser la equivocada.
+ *
+ * Ventaja clara = al menos SIMILAR_MIN_MARGIN en el promedio Y en cada fotograma por separado.
  */
 
 /**
- * Ventaja mínima (en distancia) sobre la persona parecida.
+ * Ventaja mínima (en distancia) sobre la otra persona.
  *
  * Medida con los 65 registros faciales reales (13 trabajadores, 24/12/2026), comparando cada
  * muestra contra las demás de su dueño y contra las de otros: en las parejas a menos de 0,50
@@ -24,6 +25,9 @@
  * Con 0,10, para marcar a nombre de otra persona el error tendría que ser mayor que cualquier
  * cosa observada, en todos los fotogramas a la vez. Si las parejas reales son más parecidas
  * que las medidas, el efecto es pedir más veces el PIN, no confundirlas.
+ *
+ * Repetido el 30/12/2026 con todos los activos: en 910 comparaciones nadie quedó más cerca de
+ * otra persona que de sí mismo, y ninguna otra persona ganó con esta ventaja.
  */
 export const SIMILAR_MIN_MARGIN = 0.1;
 
@@ -67,9 +71,9 @@ export function decideIdentity(all: FaceCandidate[], threshold: number): Identit
   const isRival = (c: FaceCandidate) => c !== best && (best.similar_to.includes(c.employee_id) || c.similar_to.includes(best.employee_id));
   const rivals = list.filter(isRival);
 
-  // Regla de siempre: otra persona NO parecida también quedó bajo el umbral.
-  const othersUnder = under.filter((c) => c !== best && !isRival(c));
-  if (!othersUnder.length && rivals.every((r) => winsClearly(best, r))) return { kind: "clear", match: best };
+  // Hay que ganarle con claridad a cada parecida y a cualquier otra que quedó bajo el umbral.
+  const toBeat = list.filter((c) => c !== best && (isRival(c) || c.distance < threshold));
+  if (toBeat.every((r) => winsClearly(best, r))) return { kind: "clear", match: best };
 
   return {
     kind: "ambiguous",

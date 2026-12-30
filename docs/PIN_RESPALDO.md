@@ -18,8 +18,8 @@ La migración no depende de la 0020 (calendario laboral, tampoco aplicada): func
 
 El navegador calcula un vector de 128 números por fotograma (`@vladmandic/face-api`). Postgres mide la distancia a las muestras registradas de cada trabajador **de la sucursal** (la menor de sus 5 muestras). Menor distancia = más parecido. Umbral: 0,50 (Configuración; no se cambió).
 
-1. **Regla de siempre**, para quien no se parece a nadie de su sucursal: nadie bajo 0,50 → desconocido; una persona → es ella; dos o más → ambiguo.
-2. **Regla estricta**, solo entre personas parecidas (muestras a menos de 0,50 entre sí, o pareja autorizada por un administrador): se acepta sin PIN únicamente si la ventaja sobre la otra persona es de 0,10 o más en el promedio **y en cada fotograma**.
+1. **Regla general**, para quien no se parece a nadie de su sucursal: nadie bajo 0,50 → desconocido; una persona → es ella; dos o más → la más cercana, solo si les gana por 0,10 o más en el promedio **y en cada fotograma**; si no, ambiguo. (Hasta el 30/12/2026, dos o más era siempre ambiguo.)
+2. **Regla estricta**, entre personas parecidas (muestras a menos de 0,50 entre sí, o pareja autorizada por un administrador): esa misma ventaja se exige siempre, aunque la otra persona haya quedado sobre 0,50.
 3. Si queda ambiguo y son parecidas o alguna tiene PIN, el kiosco toma 3 capturas más (1–2 s). Se acepta solo si son claras por sí mismas y señalan a la misma persona que las primeras.
 4. Si sigue ambiguo: PIN si algún candidato lo tiene; si no, rechazo. Nunca se asigna a nadie por descarte.
 

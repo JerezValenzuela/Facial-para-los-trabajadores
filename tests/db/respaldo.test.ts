@@ -50,7 +50,7 @@ describe.skipIf(!DIR)("respaldo restaurable", () => {
     expect(r.rows[0].ok).toBe(true);
   }, 120_000);
 
-  it("con los rostros reales, la decisión para los trabajadores actuales es IDÉNTICA a la anterior", async () => {
+  it("con los rostros reales, la decisión para los trabajadores actuales es la anterior, salvo ambiguos que ahora gana con claridad la persona correcta", async () => {
     const { rows: faces } = await db.query<{ employee_id: string; branch_id: string; v: string }>(
       "select t.employee_id, e.branch_id, t.descriptor::text v from public.face_templates t join public.employees e on e.id = t.employee_id",
     );
@@ -74,7 +74,7 @@ describe.skipIf(!DIR)("respaldo restaurable", () => {
         const before = under.length === 0 ? "desconocido" : under.length > 1 ? "ambiguo" : under[0].employee_id;
         const now = decideIdentity((await db.query<FaceCandidate>("select * from public.kiosk_identify_face($1, $2, 3, $3)", [probe, JSON.stringify(frames), f.branch_id])).rows, 0.5);
         const after = now.kind === "unknown" ? "desconocido" : now.kind === "ambiguous" ? "ambiguo" : now.match.employee_id;
-        expect(after).toBe(before);
+        expect(before === "ambiguo" ? [before, f.employee_id] : [before]).toContain(after);
         const k = before === f.employee_id ? "correcto" : ["desconocido", "ambiguo"].includes(before) ? before : "otra persona";
         tally[k] = (tally[k] ?? 0) + 1;
         compared++;

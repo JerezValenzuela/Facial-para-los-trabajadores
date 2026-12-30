@@ -19,6 +19,12 @@ export const REASON_LABEL: Record<Reason, string> = {
   datos_invalidos: "Datos inválidos",
 };
 
+/** Avisos de falla de cámara o escaneo: se guardan con `details.equipo` (ver /api/kiosk/problem). */
+export function attemptLabel(reason: Reason, details: unknown): string {
+  const equipo = details && typeof details === "object" && "equipo" in details;
+  return equipo ? "Cámara o escaneo del kiosco" : REASON_LABEL[reason];
+}
+
 /** Motivos que sugieren intento de fraude (se resaltan en rojo). */
 export const SUSPICIOUS_REASONS: Reason[] = [
   "ip_no_permitida",
