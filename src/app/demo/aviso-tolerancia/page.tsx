@@ -13,9 +13,14 @@ export const metadata: Metadata = { title: "Aviso de tolerancia" };
 export default async function ToleranceNoticeDemoPage(props: PageProps<"/demo/aviso-tolerancia">) {
   const { dia } = await props.searchParams;
   const day = typeof dia === "string" ? dia : "2027-01-01";
+  // El 31 de diciembre el aviso sale al ir a almorzar: la persona ya marcó su entrada.
+  const options = kioskOptions(
+    day === "2026-12-31" ? [{ event_type: "ENTRADA", occurred_at: "2026-12-31T12:00:00Z" }] : [],
+  );
+  const suggested = options.find((o) => o.status === "available")?.event ?? null;
   return (
     <div className={archivo.className}>
-      <TolerancePreview notice={toleranceNoticeFor(day)} options={kioskOptions([])} />
+      <TolerancePreview notice={toleranceNoticeFor(day, suggested)} options={options} />
     </div>
   );
 }

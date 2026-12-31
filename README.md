@@ -250,7 +250,7 @@ Todas se editan en **Dashboard → Configuración** (tabla `settings`):
 
 | Regla | Valor inicial | Fórmula |
 |---|---|---|
-| Tolerancia de entrada | **3 min desde el 04/01/2027** (7 el 1, 2 y 3 de enero de 2027; 5 desde 30/10/2026; antes 10). Esos tres días el kiosco avisa de los 7 min al reconocer la cara, antes de los botones | **Atraso** = entrada real − horario del empleado − tolerancia (mín. 0): con 3 min, 7:03 no cuenta y 7:04 = 1 min. Cambiarla en Configuración vale **desde ese día** (los días anteriores usan la que tenían) |
+| Tolerancia de entrada | **3 min desde el 04/01/2027** (7 el 1, 2 y 3 de enero de 2027; 5 desde 30/10/2026; antes 10). Esos tres días el kiosco avisa de los 7 min al reconocer la cara, antes de los botones (y el 31 de diciembre de 2026, al marcar salida y regreso del almuerzo) | **Atraso** = entrada real − horario del empleado − tolerancia (mín. 0): con 3 min, 7:03 no cuenta y 7:04 = 1 min. Cambiarla en Configuración vale **desde ese día** (los días anteriores usan la que tenían) |
 | Almuerzo permitido | 60 min | **Exceso** = duración real del almuerzo − permitido (mín. 0) |
 | Horas trabajadas | — | (salida final − entrada) − duración del almuerzo |
 | Cooldown entre marcaciones | 60 s | Rechaza marcaciones del mismo empleado antes de ese tiempo |

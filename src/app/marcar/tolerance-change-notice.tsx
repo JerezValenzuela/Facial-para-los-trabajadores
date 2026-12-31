@@ -13,6 +13,7 @@ export function ToleranceChangeNotice({
   next,
   seconds,
   isEntry,
+  early = false,
 }: {
   firstName: string;
   /** Minutos que valen hoy (1, 2 y 3 de enero). */
@@ -22,6 +23,8 @@ export function ToleranceChangeNotice({
   seconds: number;
   /** Le toca marcar la entrada (si no, el contador dice solo "Podrás marcar en"). */
   isEntry: boolean;
+  /** Aviso previo (31 de diciembre): esos minutos aún no valen hoy. */
+  early?: boolean;
 }) {
   const [left, setLeft] = useState(seconds);
   useEffect(() => {
@@ -39,7 +42,7 @@ export function ToleranceChangeNotice({
     >
       <p className="text-[clamp(20px,3.6vh,32px)] font-semibold text-white/90">Hola, {firstName}</p>
       <h1 className="mt-1 max-w-6xl text-[clamp(28px,min(5vw,7vh),56px)] leading-tight font-black! tracking-tight">
-        Hoy tienes {to} minutos de tolerancia
+        {early ? `El 1, 2 y 3 de enero tendrás ${to} minutos` : `Hoy tienes ${to} minutos de tolerancia`}
       </h1>
 
       <div className="mt-[clamp(12px,2.6vh,28px)] flex items-center justify-center gap-[clamp(14px,2.4vw,30px)]">
@@ -59,7 +62,7 @@ export function ToleranceChangeNotice({
       </div>
 
       <p className="mt-[clamp(12px,2.6vh,28px)] max-w-3xl text-[clamp(17px,2.8vh,24px)] leading-snug font-medium">
-        Puedes llegar máximo <b>{to} minutos</b> después de tu hora de entrada. Pasado ese tiempo cuenta como atraso.
+        {early ? "Esos días podrás marcar tu entrada hasta" : "Puedes llegar máximo"} <b>{to} minutos</b> después de tu hora. Pasado ese tiempo cuenta como atraso.
       </p>
 
       <div className="mt-[clamp(14px,3vh,32px)] flex items-center gap-[clamp(16px,2.4vw,32px)] border-2 border-[#201e1d] bg-white px-[clamp(20px,3vw,44px)] py-[clamp(8px,1.6vh,16px)] text-[#201e1d] shadow-[8px_8px_0_#201e1d]">

@@ -8,6 +8,7 @@ import { TOLERANCE_NOTICE_SECONDS, type ToleranceNotice } from "@/lib/attendance
 
 /** Mismo orden que el kiosco: primero el aviso (si ese día toca) y después los botones. */
 export function TolerancePreview({ notice, options }: { notice: ToleranceNotice | null; options: KioskOption[] }) {
+  const suggested = options.find((o) => o.status === "available")?.event ?? null;
   const [showNotice, setShowNotice] = useState(notice !== null);
   useEffect(() => {
     if (!showNotice) return;
@@ -22,7 +23,8 @@ export function TolerancePreview({ notice, options }: { notice: ToleranceNotice 
         to={notice.to}
         next={notice.next}
         seconds={TOLERANCE_NOTICE_SECONDS}
-        isEntry
+        isEntry={suggested === "ENTRADA"}
+        early={notice.early}
       />
     );
   }
@@ -34,7 +36,7 @@ export function TolerancePreview({ notice, options }: { notice: ToleranceNotice 
         <ChoiceCountdown seconds={15} />
         <div className="grid grid-cols-2 gap-3.5 pr-2 pb-2">
           {options.map((o) => (
-            <OptionButton key={o.event} option={o} suggested={o.event === "ENTRADA"} onChoose={() => undefined} />
+            <OptionButton key={o.event} option={o} suggested={o.event === suggested} onChoose={() => undefined} />
           ))}
         </div>
       </div>

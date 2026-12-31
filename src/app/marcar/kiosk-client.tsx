@@ -65,7 +65,7 @@ type IdentifiedPhase = {
   byPin: boolean;
 };
 
-/** Aviso de la tolerancia de 7 minutos antes de las opciones (solo 1, 2 y 3 de enero de 2027). */
+/** Aviso de la tolerancia de 7 minutos antes de las opciones (1, 2 y 3 de enero de 2027, y el 31 de diciembre en el almuerzo). */
 type TolerancePhase = { name: "tolerance"; firstName: string; notice: ToleranceNotice; next: IdentifiedPhase };
 
 type Phase =
@@ -1305,6 +1305,7 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
               firstName={phase.firstName}
               to={phase.notice.to}
               next={phase.notice.next}
+              early={phase.notice.early}
               seconds={TOLERANCE_NOTICE_SECONDS}
               isEntry={phase.next.suggested === "ENTRADA"}
             />

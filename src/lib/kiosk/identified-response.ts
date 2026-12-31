@@ -142,6 +142,7 @@ export async function respondIdentified(input: {
   const scheduledLunch =
     jornada && !jornada.legacy ? jornada.lunchExpected : !(emp?.no_lunch_days ?? []).includes(isoWeekday(today));
   const options = kioskOptions(todayEvents ?? [], { lunchToday, hideLunch: !scheduledLunch });
+  const suggested = options.find((o) => o.status === "available")?.event ?? null;
 
   // Solo en la primera identificación del día (antes de marcar nada hoy).
   const forgottenDay = todayEvents?.length ? null : findForgottenExit(recentEvents ?? [], today);
@@ -153,10 +154,10 @@ export async function respondIdentified(input: {
     employee: { firstName, fullName: match.full_name },
     options,
     // Sugerido = el primero que se puede marcar ahora (ej. sábado tras Entrar: Salir).
-    suggested: options.find((o) => o.status === "available")?.event ?? null,
+    suggested,
     forgotExit: forgottenDay ? { date: forgottenDay, label: forgottenExitDayLabel(forgottenDay, today) } : null,
-    // Aviso del cambio de tolerancia: solo el 1 y el 2 de enero de 2027.
-    toleranceNotice: toleranceNoticeFor(today),
+    // Aviso de tolerancia: 1, 2 y 3 de enero de 2027, y el 31 de diciembre en el almuerzo.
+    toleranceNotice: toleranceNoticeFor(today, suggested),
     ticketTtlSeconds: 60,
   });
 }

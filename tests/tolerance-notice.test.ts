@@ -21,6 +21,15 @@ describe("aviso del cambio de tolerancia", () => {
     expect(toleranceNoticeFor("2028-01-01")).toBeNull();
   });
 
+  it("el 31 de diciembre sale por adelantado, solo en la salida y el regreso del almuerzo", () => {
+    const early = { from: 5, to: 7, next: 3, early: true };
+    expect(toleranceNoticeFor("2026-12-31", "SALIDA_ALMUERZO")).toEqual(early);
+    expect(toleranceNoticeFor("2026-12-31", "REGRESO_ALMUERZO")).toEqual(early);
+    expect(toleranceNoticeFor("2026-12-31", "ENTRADA")).toBeNull();
+    expect(toleranceNoticeFor("2026-12-31", "SALIDA")).toBeNull();
+    expect(toleranceNoticeFor("2026-12-30", "SALIDA_ALMUERZO")).toBeNull();
+  });
+
   it("usa la fecha de Ecuador en los bordes del día", () => {
     expect(toleranceNoticeFor(todayInTz(new Date("2027-01-01T04:59:59Z")))).toBeNull();
     expect(toleranceNoticeFor(todayInTz(new Date("2027-01-01T05:00:00Z")))).not.toBeNull();
