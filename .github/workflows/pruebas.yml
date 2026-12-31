@@ -1,0 +1,25 @@
+# Temporal: solo en claude/menu-deslizar-pruebas, que no se junta con main.
+# Datos ficticios y una base local dentro del propio corredor. No publica nada.
+name: Pruebas completas
+on: { push: { branches: ["claude/menu-deslizar-pruebas"] } }
+permissions: { contents: write }
+jobs:
+  todo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright test
+        if: ${{ !cancelled() }}
+      - run: npm run test:e2e:pin
+        if: ${{ !cancelled() }}
+      - name: Fotos
+        if: always()
+        run: |
+          [ -d test-results ] || exit 0
+          mkdir -p fotos-menu && find test-results -name '*.png' -exec cp {} fotos-menu/ \;
+          git add -f fotos-menu
+          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Fotos de la prueba" && git push -q || true
