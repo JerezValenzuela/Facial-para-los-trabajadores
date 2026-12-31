@@ -17,9 +17,10 @@ test.beforeAll(async () => {
 test.afterAll(() => sb.stop());
 
 /** Un dedo de verdad: pasa por el mismo camino que en el teléfono, con el desplazamiento del navegador incluido. */
-async function swipe(page: Page, from: [number, number], to: [number, number]) {
+async function swipe(page: Page, from: [number, number], to: [number, number], hold = 0) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from[0], y: from[1] }] });
+  await page.waitForTimeout(hold);
   for (let step = 1; step <= 12; step++) {
     const at = (axis: 0 | 1) => from[axis] + ((to[axis] - from[axis]) * step) / 12;
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: at(0), y: at(1) }] });
@@ -29,14 +30,15 @@ async function swipe(page: Page, from: [number, number], to: [number, number]) {
   await cdp.detach();
 }
 
-/** Encima de la página: una tabla ancha y un campo. Debajo, espacio para que la página baje. */
+/** Encima de la página: una tabla ancha, un campo y un botón. Debajo, espacio para que la página baje. */
 const addZones = (page: Page) =>
   page.evaluate(() => {
     document.body.insertAdjacentHTML(
       "beforeend",
       `<div style="height:2000px"></div>
        <div id="zona-ancha" style="position:fixed;z-index:25;left:0;right:0;top:300px;height:90px;overflow-x:auto;background:#fff"><div style="width:1600px;height:70px">Tabla ancha</div></div>
-       <input id="zona-campo" aria-label="Campo de prueba" style="position:fixed;z-index:25;left:0;width:100%;top:420px;height:50px;background:#fff" />`,
+       <input id="zona-campo" aria-label="Campo de prueba" style="position:fixed;z-index:25;left:0;width:100%;top:420px;height:50px;background:#fff" />
+       <button id="zona-boton" type="button" onclick="this.textContent='Presionado'" style="position:fixed;z-index:25;left:0;width:100%;top:480px;height:50px;background:#fff">Sin presionar</button>`,
     );
   });
 
@@ -80,15 +82,32 @@ test("deslizar hacia la derecha abre «Más»", async ({ page }) => {
   await swipe(page, [200, 700], [215, 500]);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(80);
   await expect(menu).toBeHidden();
-  // Una tabla que se mueve de lado se mueve, y no abre el menú.
+  // Una tabla movida hacia un lado primero vuelve a su comienzo; desde ahí, el mismo gesto abre el menú.
   const wide = page.locator("#zona-ancha");
   await swipe(page, [320, 340], [80, 340]);
   await expect.poll(() => wide.evaluate((el) => el.scrollLeft)).toBeGreaterThan(80);
   await swipe(page, [80, 340], [320, 340]);
-  await expect.poll(() => wide.evaluate((el) => el.scrollLeft)).toBeLessThan(80);
+  await page.waitForTimeout(400);
+  await expect(menu).toBeHidden();
+  await wide.evaluate((el) => el.scrollTo({ left: 0, behavior: "instant" }));
   await swipe(page, [80, 340], [320, 340]);
-  // En un campo, el dedo mueve el cursor.
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  // También encima de un campo, sin tocar lo que ya estaba escrito, y encima de un botón, sin presionarlo.
+  await page.locator("#zona-campo").fill("125 cajas");
   await swipe(page, [80, 445], [320, 445]);
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(page.locator("#zona-campo")).toHaveValue("125 cajas");
+  await swipe(page, [80, 505], [320, 505]);
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(page.locator("#zona-boton")).toHaveText("Sin presionar");
+  // Dejar el dedo quieto en un campo es para mover el cursor: no abre.
+  await swipe(page, [80, 445], [320, 445], 600);
   await page.waitForTimeout(400);
   await expect(menu).toBeHidden();
 });
