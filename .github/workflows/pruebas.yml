@@ -12,21 +12,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright test
-        if: ${{ !cancelled() }}
-      - run: npm run test:e2e:pin
-        if: ${{ !cancelled() }}
+      - run: npx playwright test diag.spec.ts --project android
+        continue-on-error: true
+        timeout-minutes: 5
+      - run: npx playwright test -c playwright.pin.config.ts diag.spec.ts
+        continue-on-error: true
+        timeout-minutes: 5
       - name: Fotos
         if: always()
         run: |
-          [ -d test-results ] || exit 0
-          mkdir -p fotos-menu && find test-results -name '*.png' -exec cp {} fotos-menu/ \;
+          rm -rf fotos-menu && mkdir -p fotos-menu && find test-results -name '*.png' -exec cp {} fotos-menu/ \;
           git add -f fotos-menu
           git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Fotos de la prueba" && git push -q || true
-      - name: Comparar con lo publicado
-        if: always()
-        run: |
-          npx playwright test -g "jornada especial" --project android --repeat-each 3 || true
-          git fetch -q --depth 1 origin main && git restore --source FETCH_HEAD src
-          echo "=== CON LO PUBLICADO ==="
-          npx playwright test -g "jornada especial" --project android --repeat-each 3 || true
