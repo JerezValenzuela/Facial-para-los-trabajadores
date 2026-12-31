@@ -20,7 +20,7 @@ type MenuState = { row: ReportRow; top?: number; bottom?: number; left: number }
 
 const MENU_WIDTH = 272;
 /** Alto máximo aproximado del menú (estado del día + 3 opciones). */
-const MENU_HEIGHT = 300;
+const MENU_HEIGHT = 340;
 
 /** Modo demostración: sin fotos, observaciones ni anulaciones (no hay datos reales que tocar). */
 const ReadOnlyContext = createContext(false);
@@ -285,7 +285,7 @@ function Row({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onMenu, men
       title={hasMarks ? "Ver las fotos de este día" : undefined}
     >
       <DateCell r={r} note={note} onNote={onNote} />
-      <td className="td jc-fit-wrap font-medium">{r.employeeName}</td>
+      <td className="td jc-fit-wrap jc-fit-name font-medium">{r.employeeName}</td>
       <td className="td">{branch}</td>
       <td className="td font-mono text-slate-500">
         {r.dayOff ? <span className="font-sans text-xs font-semibold text-sky-700">Libre</span> : r.entryTime}
@@ -540,7 +540,7 @@ function AnnulledRow({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onM
       title={`${annulmentLabel(a, true)} · No cuenta${hasMarks ? ". Toca para ver las fotos" : ""}`}
     >
       <DateCell r={r} note={note} onNote={onNote} struck />
-      <td className={`${struck} jc-fit-wrap`}>{r.employeeName}</td>
+      <td className={`${struck} jc-fit-wrap jc-fit-name`}>{r.employeeName}</td>
       <td className={struck}>{branch}</td>
       <td className={mono}>{r.dayOff ? "Libre" : r.entryTime}</td>
       <td className={mono}>{formatTime(r.entrada)}</td>

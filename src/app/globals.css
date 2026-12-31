@@ -1740,6 +1740,9 @@ body {
     width: 36px;
     padding-right: 8px;
   }
+  .jc-dash .jc-fit .td:first-child > div {
+    align-items: center;
+  }
   .jc-dash .jc-fit .jc-fit-pill {
     padding-inline: 5px;
     font-size: inherit;
@@ -1755,7 +1758,7 @@ body {
     display: block;
   }
 }
-@media screen and (min-width: 1280px) {
+@media screen and (min-width: 1340px) {
   .jc-dash .jc-fit .th {
     padding: 11px 5px;
     font-size: 10.5px;
@@ -1765,6 +1768,10 @@ body {
   .jc-dash .jc-fit .td.font-mono {
     padding: 9px 5px;
     font-size: 12.5px;
+  }
+  /* Nombre en dos líneas como máximo en lo normal (nombre + apellidos). */
+  .jc-dash .jc-fit .td.jc-fit-name {
+    min-width: 110px;
   }
 }
 @media screen and (min-width: 1500px) {
