@@ -14,6 +14,7 @@ import {
   IconStore,
   IconUsers,
 } from "@/components/icons";
+import { useSwipeToOpen } from "./use-swipe-to-open";
 
 const items = [
   { href: "/dashboard", label: "Asistencia", Icon: IconClock, exact: true },
@@ -124,10 +125,13 @@ const mobileMore = ["/dashboard/calendario", "/dashboard/configuracion-asistenci
 /**
  * Teléfono: barra inferior para usar con el pulgar (Asistencia, Empleados, Intentos, Alertas)
  * y «Más» con Calendario laboral, Configuración de asistencia, Sucursales y Configuración. Respeta la barra de inicio del iPhone.
+ * «Más» también se abre deslizando el dedo de izquierda a derecha por la pantalla.
  */
 export function MobileNav() {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  useSwipeToOpen(moreButton);
   const isActive = (href: string, exact?: boolean) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
   const moreActive = mobileMore.some((i) => isActive(i.href));
@@ -172,6 +176,7 @@ export function MobileNav() {
           );
         })}
         <button
+          ref={moreButton}
           type="button"
           className="jc-tabbar-item"
           aria-expanded={moreOpen}
