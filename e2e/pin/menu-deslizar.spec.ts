@@ -82,6 +82,41 @@ test("deslizar hacia la derecha abre «Más»", async ({ page }) => {
   await page.waitForTimeout(400);
   await expect(menu).toBeHidden();
 
+  // Con el menú abierto, el gesto contrario lo cierra. Empieza encima de una sección, y no entra en ella.
+  const route = page.url();
+  const openMenu = async () => {
+    await swipe(page, [150, 560], [300, 560]);
+    await expect(menu).toBeVisible();
+    await page.waitForTimeout(400);
+  };
+  await openMenu();
+  const box = (await menu.getByRole("menuitem", { name: "Sucursales e IPs" }).boundingBox())!;
+  const y = box.y + box.height / 2;
+  // Recorrer el menú de arriba abajo, ir hacia la derecha o en diagonal no lo cierra.
+  await swipe(page, [150, y], [140, y - 120]);
+  await swipe(page, [100, y], [260, y]);
+  await swipe(page, [200, y], [120, y - 120]);
+  await page.waitForTimeout(400);
+  await expect(menu).toBeVisible();
+  const ways: [[number, number], [number, number], number][] = [
+    [[230, y], [60, y], 12],
+    [[230, y], [60, y + 40], 12],
+    [[260, y], [40, y], 2],
+    [[360, 200], [200, 200], 12],
+    [[386, 200], [200, 200], 12],
+  ];
+  await page.keyboard.press("Escape");
+  for (const [start, end, steps] of ways) {
+    await openMenu();
+    await swipe(page, start, end, 0, steps);
+    await expect(menu).toBeHidden();
+    // Cerrado, el mismo gesto no hace nada más, y se sigue en la misma pantalla.
+    await swipe(page, [300, 560], [120, 560]);
+    await page.waitForTimeout(400);
+    await expect(menu).toBeHidden();
+    expect(page.url()).toBe(route);
+  }
+
   await addZones(page);
   // Subir y bajar la página sigue igual.
   await swipe(page, [200, 700], [215, 500]);
