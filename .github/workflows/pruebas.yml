@@ -12,10 +12,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright test diag.spec.ts --project android
+      - run: npx playwright test diag.spec.ts demo.spec.ts --project android
         continue-on-error: true
         timeout-minutes: 5
-      - run: npx playwright test -c playwright.pin.config.ts diag.spec.ts
+      - run: npx playwright test -c playwright.pin.config.ts diag.spec.ts --repeat-each 6
         continue-on-error: true
         timeout-minutes: 5
       - name: Fotos

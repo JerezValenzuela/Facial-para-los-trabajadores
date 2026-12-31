@@ -1,6 +1,8 @@
 import { test } from "@playwright/test";
 test("diag guardar", async ({ page }) => {
   await page.goto("/demo/calendario?mes=2026-12");
+  console.log("DIAG ancho", await page.evaluate(() => innerWidth + " " + document.documentElement.scrollWidth + " " + [...document.querySelectorAll("main *, header *")].filter((e) => e.getBoundingClientRect().right > 320.5).map((e) => e.tagName + "." + String(e.className).slice(0, 40)).slice(0, 12).join(" | ")));
+  await page.screenshot({ path: "test-results/diag/calendario.png" });
   await page.getByRole("button", { name: /^miércoles 9 de diciembre de 2026/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: /Agregar feriado o jornada este día/ }).click();
   const info = () => page.evaluate(() => {
@@ -17,6 +19,5 @@ test("diag guardar", async ({ page }) => {
   for (const t of [100, 700, 1500]) { await page.waitForTimeout(t); console.log("DIAG", t, await info()); }
   await page.screenshot({ path: "test-results/diag/guardar-1.png" });
   await page.getByRole("button", { name: "Guardar" }).click({ timeout: 4000 }).catch((e) => console.log("DIAG click", String(e).slice(0, 900)));
-  console.log("DIAG tras", await info());
   await page.screenshot({ path: "test-results/diag/guardar-2.png" });
 });

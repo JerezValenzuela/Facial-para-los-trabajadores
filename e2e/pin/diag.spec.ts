@@ -42,6 +42,10 @@ const addZones = (page: Page) =>
     );
   });
 
+test.afterEach(async ({ page }, info) => {
+  const l = await page.evaluate(() => (window as unknown as { __l?: string[] }).__l ?? ["SIN REGISTRO"]);
+  console.log("DIAG", info.status, page.url(), info.status === "passed" ? "" : l.slice(-90).join("\n"));
+});
 test("diag deslizar hacia la derecha abre «Más»", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Correo electrónico").fill(LOGIN.email);
@@ -51,7 +55,6 @@ test("diag deslizar hacia la derecha abre «Más»", async ({ page }) => {
   const more = page.getByRole("button", { name: "Más", exact: true });
   await expect(more).toBeVisible();
   await page.waitForTimeout(1200);
-  const menu = page.getByRole("menu", { name: "Más secciones" });
   await page.evaluate(() => {
     const w = window as unknown as { __l: string[] }; w.__l = [];
     const log = (t: string) => w.__l.push(Math.round(performance.now()) + " " + t);
@@ -62,17 +65,68 @@ test("diag deslizar hacia la derecha abre «Más»", async ({ page }) => {
     }, { capture: true, passive: true });
     new MutationObserver(() => log("menu=" + !!document.querySelector(".jc-more-sheet"))).observe(document.querySelector(".jc-tabbar")!.parentElement!, { childList: true, subtree: true });
   });
-  page.on("framenavigated", (f) => console.log("DIAG nav", f.url()));
-  page.on("console", (m) => console.log("DIAG consola", m.text().slice(0, 200)));
-  const m = 560;
-  for (let i = 0; i < 16; i++) {
-    const end = i % 2 ? m - 40 : m;
-    await swipe(page, [150, m], [300, end]);
-    const ok = await expect(menu).toBeVisible({ timeout: 1500 }).then(() => true, () => false);
-    const l = await page.evaluate(() => (window as unknown as { __l?: string[] }).__l?.splice(0) ?? ["SIN REGISTRO"]);
-    console.log("DIAG gesto", i, end, ok, ok ? "" : "\n" + l.join("\n"));
-    if (!ok) await page.screenshot({ path: `test-results/diag/gesto-${i}.png` });
+  const menu = page.getByRole("menu", { name: "Más secciones" });
+  await page.screenshot({ path: "test-results/menu/facial-1-antes.png" });
+  await swipe(page, [150, 560], [300, 560]);
+  await expect(menu).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "test-results/menu/facial-2-abierto.png" });
+  // Con «Más» abierto, volver a deslizar no lo cierra.
+  await swipe(page, [150, 300], [300, 300]);
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+
+  const middle = 560;
+  // Abre por el medio, y también si el dedo sube un poco.
+  for (const end of [middle, middle - 40]) {
+    await swipe(page, [150, middle], [300, end]);
+    await expect(menu).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
   }
+  // Un gesto muy rápido, con pocos avisos del dedo, también cuenta.
+  await swipe(page, [100, middle], [330, middle], 0, 2);
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  // Hacia la izquierda y desde el borde (ahí el teléfono vuelve atrás), no.
+  await swipe(page, [300, middle], [120, middle]);
+  await swipe(page, [6, middle], [200, middle]);
+  await page.waitForTimeout(400);
+  await expect(menu).toBeHidden();
+
+  await addZones(page);
+  // Subir y bajar la página sigue igual.
+  await swipe(page, [200, 700], [215, 500]);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(80);
+  await expect(menu).toBeHidden();
+  // Una tabla movida hacia un lado primero vuelve a su comienzo; desde ahí, el mismo gesto abre el menú.
+  const wide = page.locator("#zona-ancha");
+  await swipe(page, [320, 340], [80, 340]);
+  await expect.poll(() => wide.evaluate((el) => el.scrollLeft)).toBeGreaterThan(80);
+  await swipe(page, [80, 340], [320, 340]);
+  await page.waitForTimeout(400);
+  await expect(menu).toBeHidden();
+  await wide.evaluate((el) => el.scrollTo({ left: 0, behavior: "instant" }));
+  await swipe(page, [80, 340], [320, 340]);
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  // También encima de un campo, sin tocar lo que ya estaba escrito, y encima de un botón, sin presionarlo.
+  await page.locator("#zona-campo").fill("125 cajas");
+  await swipe(page, [80, 445], [320, 445]);
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(page.locator("#zona-campo")).toHaveValue("125 cajas");
+  await swipe(page, [80, 505], [320, 505]);
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(page.locator("#zona-boton")).toHaveText("Sin presionar");
+  // Dejar el dedo quieto en un campo es para mover el cursor: no abre.
+  await swipe(page, [80, 445], [320, 445], 600);
+  await page.waitForTimeout(400);
+  await expect(menu).toBeHidden();
 });
