@@ -23,3 +23,10 @@ jobs:
           mkdir -p fotos-menu && find test-results -name '*.png' -exec cp {} fotos-menu/ \;
           git add -f fotos-menu
           git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Fotos de la prueba" && git push -q || true
+      - name: Comparar con lo publicado
+        if: always()
+        run: |
+          npx playwright test -g "jornada especial" --project android --repeat-each 3 || true
+          git fetch -q --depth 1 origin main && git restore --source FETCH_HEAD src
+          echo "=== CON LO PUBLICADO ==="
+          npx playwright test -g "jornada especial" --project android --repeat-each 3 || true
