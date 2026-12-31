@@ -57,6 +57,8 @@ export function AttendanceView({
   const groups = [...new Set(report.rows.map(branchOf))]
     .map((id) => ({ id, name: report.branchName.get(id) ?? "Sin sucursal", rows: report.rows.filter((r) => branchOf(r) === id) }))
     .sort((a, b) => branchOrder(a.name) - branchOrder(b.name) || a.name.localeCompare(b.name, "es"));
+  // La lista va del primer día (arriba) al último (abajo); dentro del día se conserva el orden por nombre.
+  const oldestFirst = (rows: typeof report.rows) => [...rows].sort((a, b) => a.date.localeCompare(b.date));
   const tolFallback = { entry: report.settings.entry_tolerance_minutes, lunch: report.settings.lunch_tolerance_minutes };
   const quickLinks: { label: string; range: { from: string; to: string } }[] = [
     { label: "Hoy", range: { from: today, to: today } },
@@ -157,7 +159,7 @@ export function AttendanceView({
           <BranchSection key={g.id} name={g.name} count={g.rows.length} multiple={groups.length > 1}>
             <AttendanceTable
               readOnly={readOnly}
-              rows={g.rows}
+              rows={oldestFirst(g.rows)}
               branchNames={Object.fromEntries(report.branchName)}
               lunchAllowedMinutes={report.settings.lunch_allowed_minutes}
             />
