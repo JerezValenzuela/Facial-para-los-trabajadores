@@ -26,7 +26,7 @@ describe("aviso del cambio de tolerancia", () => {
     expect(toleranceNoticeFor("2026-12-31", "SALIDA_ALMUERZO")).toEqual(early);
     expect(toleranceNoticeFor("2026-12-31", "REGRESO_ALMUERZO")).toEqual(early);
     expect(toleranceNoticeFor("2026-12-31", "ENTRADA")).toBeNull();
-    expect(toleranceNoticeFor("2026-12-31", "SALIDA")).toBeNull();
+    expect(toleranceNoticeFor("2026-12-31", "SALIDA_FINAL")).toBeNull();
     expect(toleranceNoticeFor("2026-12-30", "SALIDA_ALMUERZO")).toBeNull();
   });
 
