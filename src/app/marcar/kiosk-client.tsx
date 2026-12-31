@@ -65,7 +65,7 @@ type IdentifiedPhase = {
   byPin: boolean;
 };
 
-/** Aviso "la tolerancia cambia de 5 a 3 minutos" antes de las opciones (solo 1 y 2 de enero de 2027). */
+/** Aviso de la tolerancia de 7 minutos antes de las opciones (solo 1, 2 y 3 de enero de 2027). */
 type TolerancePhase = { name: "tolerance"; firstName: string; notice: ToleranceNotice; next: IdentifiedPhase };
 
 type Phase =
@@ -1303,8 +1303,8 @@ export function KioskClient({ branchCode }: { branchCode?: string }) {
           {phase.name === "tolerance" && (
             <ToleranceChangeNotice
               firstName={phase.firstName}
-              from={phase.notice.from}
               to={phase.notice.to}
+              next={phase.notice.next}
               seconds={TOLERANCE_NOTICE_SECONDS}
               isEntry={phase.next.suggested === "ENTRADA"}
             />
@@ -1417,7 +1417,7 @@ function StepPanel({
 }
 
 /** Cuenta regresiva visible para elegir (el corte real lo hace el temporizador de fases). */
-function ChoiceCountdown({ seconds }: { seconds: number }) {
+export function ChoiceCountdown({ seconds }: { seconds: number }) {
   const [left, setLeft] = useState(seconds);
   useEffect(() => {
     const start = monotonicNow();
@@ -1553,7 +1553,7 @@ const timeOnly = new Intl.DateTimeFormat("es-EC", {
 });
 
 /** Botón de una opción: elegible (sugerida en naranja), ya marcada (✓ hora) o ya no disponible. */
-function OptionButton({
+export function OptionButton({
   option,
   suggested,
   onChoose,

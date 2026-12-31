@@ -3,20 +3,22 @@
 import { useEffect, useState } from "react";
 
 /**
- * Pantalla completa "la tolerancia cambia de 5 a 3 minutos". Sale unos segundos
+ * Pantalla completa "hoy tienes 7 minutos de tolerancia; desde el 4 de enero, 3". Sale unos segundos
  * después de reconocer al empleado y antes de las opciones (el paso a las opciones
  * lo hace el temporizador del kiosco).
  */
 export function ToleranceChangeNotice({
   firstName,
-  from,
   to,
+  next,
   seconds,
   isEntry,
 }: {
   firstName: string;
-  from: number;
+  /** Minutos que valen hoy (1, 2 y 3 de enero). */
   to: number;
+  /** Minutos desde el 4 de enero. */
+  next: number;
   seconds: number;
   /** Le toca marcar la entrada (si no, el contador dice solo "Podrás marcar en"). */
   isEntry: boolean;
@@ -37,28 +39,27 @@ export function ToleranceChangeNotice({
     >
       <p className="text-[clamp(20px,3.6vh,32px)] font-semibold text-white/90">Hola, {firstName}</p>
       <h1 className="mt-1 max-w-6xl text-[clamp(28px,min(5vw,7vh),56px)] leading-tight font-black! tracking-tight">
-        La tolerancia de entrada cambió
+        Hoy tienes {to} minutos de tolerancia
       </h1>
 
       <div className="mt-[clamp(12px,2.6vh,28px)] flex items-center justify-center gap-[clamp(14px,2.4vw,30px)]">
-        <div className="border-2 border-[#201e1d] bg-[#f3f2f2] px-[clamp(16px,2.4vw,32px)] py-[clamp(8px,1.4vh,14px)] text-[#201e1d]/60">
-          <p className="text-[clamp(13px,1.8vh,16px)] font-bold uppercase">Antes</p>
-          <p className="text-[clamp(34px,7vh,60px)] leading-none font-black tabular-nums line-through">{from}</p>
-          <p className="text-[clamp(15px,2.2vh,20px)] font-bold">minutos</p>
+        <div className="border-2 border-[#201e1d] bg-[#e8590c] px-[clamp(22px,3vw,42px)] py-[clamp(10px,1.8vh,18px)] text-white shadow-[6px_6px_0_#201e1d]">
+          <p className="text-[clamp(13px,1.8vh,16px)] font-bold uppercase">1, 2 y 3 de enero</p>
+          <p className="text-[clamp(44px,9.5vh,84px)] leading-none font-black tabular-nums">{to}</p>
+          <p className="text-[clamp(16px,2.4vh,22px)] font-extrabold">minutos</p>
         </div>
         <p className="text-[clamp(30px,6vh,56px)] font-black" aria-hidden>
           →
         </p>
-        <div className="border-2 border-[#201e1d] bg-[#e8590c] px-[clamp(22px,3vw,42px)] py-[clamp(10px,1.8vh,18px)] text-white shadow-[6px_6px_0_#201e1d]">
-          <p className="text-[clamp(13px,1.8vh,16px)] font-bold uppercase">Ahora</p>
-          <p className="text-[clamp(44px,9.5vh,84px)] leading-none font-black tabular-nums">{to}</p>
-          <p className="text-[clamp(16px,2.4vh,22px)] font-extrabold">minutos</p>
+        <div className="border-2 border-[#201e1d] bg-[#f3f2f2] px-[clamp(16px,2.4vw,32px)] py-[clamp(8px,1.4vh,14px)] text-[#201e1d]">
+          <p className="text-[clamp(13px,1.8vh,16px)] font-bold uppercase">Desde el 4 de enero</p>
+          <p className="text-[clamp(34px,7vh,60px)] leading-none font-black tabular-nums">{next}</p>
+          <p className="text-[clamp(15px,2.2vh,20px)] font-bold">minutos</p>
         </div>
       </div>
 
       <p className="mt-[clamp(12px,2.6vh,28px)] max-w-3xl text-[clamp(17px,2.8vh,24px)] leading-snug font-medium">
-        Desde el <b>1 de enero de 2027</b> tienes <b>{to} minutos</b> después de tu hora de entrada. Pasado ese tiempo cuenta
-        como atraso.
+        Puedes llegar máximo <b>{to} minutos</b> después de tu hora de entrada. Pasado ese tiempo cuenta como atraso.
       </p>
 
       <div className="mt-[clamp(14px,3vh,32px)] flex items-center gap-[clamp(16px,2.4vw,32px)] border-2 border-[#201e1d] bg-white px-[clamp(20px,3vw,44px)] py-[clamp(8px,1.6vh,16px)] text-[#201e1d] shadow-[8px_8px_0_#201e1d]">

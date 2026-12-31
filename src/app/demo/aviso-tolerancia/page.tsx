@@ -1,21 +1,21 @@
 import type { Metadata } from "next";
 import { archivo } from "@/app/fonts";
-import { ToleranceChangeNotice } from "@/app/marcar/tolerance-change-notice";
-import { TOLERANCE_CHANGE, TOLERANCE_NOTICE_SECONDS } from "@/lib/attendance/tolerance-notice";
+import { kioskOptions } from "@/lib/attendance/events";
+import { toleranceNoticeFor } from "@/lib/attendance/tolerance-notice";
+import { TolerancePreview } from "./preview";
 
 export const metadata: Metadata = { title: "Aviso de tolerancia" };
 
-/** Vista previa del aviso del kiosco con un nombre de ejemplo (no existe en producción). */
-export default function ToleranceNoticeDemoPage() {
+/**
+ * Vista previa con un nombre de ejemplo (no existe en producción). ?dia=2027-01-04
+ * muestra lo que toca ese día: con aviso del 1 al 3 de enero, sin aviso desde el 4.
+ */
+export default async function ToleranceNoticeDemoPage(props: PageProps<"/demo/aviso-tolerancia">) {
+  const { dia } = await props.searchParams;
+  const day = typeof dia === "string" ? dia : "2027-01-01";
   return (
     <div className={archivo.className}>
-      <ToleranceChangeNotice
-        firstName="Pedro"
-        from={TOLERANCE_CHANGE.from}
-        to={TOLERANCE_CHANGE.to}
-        seconds={TOLERANCE_NOTICE_SECONDS}
-        isEntry
-      />
+      <TolerancePreview notice={toleranceNoticeFor(day)} options={kioskOptions([])} />
     </div>
   );
 }

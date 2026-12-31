@@ -135,7 +135,8 @@ Las migraciones están versionadas en `supabase/migrations/` y **ya están aplic
 | `…0013_sin_almuerzo_si_entra_tarde.sql` | Configuración: `no_lunch_after_time` (12:30): si entra desde esa hora ya viene almorzado |
 | `…0014_cierre_del_dia.sql` | Configuración: `day_close_time` (18:30): desde esa hora el día de hoy se calcula como terminado |
 | `…0017_tolerancias_por_fecha.sql` | Tabla `tolerance_periods`: tolerancias de entrada/almuerzo con fecha de vigencia (10/10 hasta el 29/10/2026; 5/5 desde el 30/10/2026) |
-| `…0024_tolerancia_3_minutos.sql` | Tolerancia de entrada 3 min desde el 01/01/2027 (el almuerzo sigue en 5) |
+| `…0024_tolerancia_3_minutos.sql` | Tolerancia de entrada 3 min desde el 01/01/2027 (la cambia la 0025) |
+| `…0025_tolerancia_7_y_3_minutos.sql` | Tolerancia de entrada 7 min el 1, 2 y 3 de enero de 2027 y 3 min desde el 04/01/2027 (el almuerzo sigue en 5) |
 | `…0016_salida_asumida_media_jornada.sql` | Configuración: `half_day_exit_time` (13:00): salida asumida en media jornada (sábado) |
 | `…0015_orden_obligatorio.sql` | `kiosk_register_attendance` con orden obligatorio (sin saltarse pasos; sábado/entrada desde 12:30 sin almuerzo) |
 | `…0018_dias_anulados.sql` | Tabla `annulled_days`: días anulados o feriados por empleado (no cuentan para nada; solo admin, RLS) |
@@ -249,7 +250,7 @@ Todas se editan en **Dashboard → Configuración** (tabla `settings`):
 
 | Regla | Valor inicial | Fórmula |
 |---|---|---|
-| Tolerancia de entrada | **3 min desde el 01/01/2027** (5 desde 30/10/2026; antes 10). El 1 y 2 de enero de 2027 el kiosco lo avisa al reconocer la cara | **Atraso** = entrada real − horario del empleado − tolerancia (mín. 0): con 3 min, 7:03 no cuenta y 7:04 = 1 min. Cambiarla en Configuración vale **desde ese día** (los días anteriores usan la que tenían) |
+| Tolerancia de entrada | **3 min desde el 04/01/2027** (7 el 1, 2 y 3 de enero de 2027; 5 desde 30/10/2026; antes 10). Esos tres días el kiosco avisa de los 7 min al reconocer la cara, antes de los botones | **Atraso** = entrada real − horario del empleado − tolerancia (mín. 0): con 3 min, 7:03 no cuenta y 7:04 = 1 min. Cambiarla en Configuración vale **desde ese día** (los días anteriores usan la que tenían) |
 | Almuerzo permitido | 60 min | **Exceso** = duración real del almuerzo − permitido (mín. 0) |
 | Horas trabajadas | — | (salida final − entrada) − duración del almuerzo |
 | Cooldown entre marcaciones | 60 s | Rechaza marcaciones del mismo empleado antes de ese tiempo |
