@@ -96,11 +96,11 @@ export function CalendarView(props: CalendarViewProps) {
   return (
     <>
       <div className="card mb-4 flex flex-wrap items-center justify-between gap-3 p-3">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 max-sm:w-full">
           <Link href={`${basePath}?mes=${shiftMonth(month, -1)}`} className="btn-secondary h-11 w-11 px-0 text-lg" aria-label="Mes anterior">
             ‹
           </Link>
-          <h2 className="min-w-[150px] text-center text-lg font-semibold text-slate-900" aria-live="polite">
+          <h2 className="min-w-0 flex-1 text-center text-base font-semibold sm:min-w-[150px] sm:flex-none sm:text-lg text-slate-900" aria-live="polite">
             {MONTHS[m - 1]} {y}
           </h2>
           <Link href={`${basePath}?mes=${shiftMonth(month, 1)}`} className="btn-secondary h-11 w-11 px-0 text-lg" aria-label="Mes siguiente">
