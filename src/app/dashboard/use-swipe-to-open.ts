@@ -73,12 +73,18 @@ export function useSwipeToOpen(button: RefObject<HTMLButtonElement | null>) {
       start = null;
     };
 
+    // En pantallas táctiles, Chrome usa el mismo movimiento para volver a la página anterior: aquí abre el menú.
+    const root = document.documentElement;
+    const previous = root.style.overscrollBehaviorX;
+    if (window.matchMedia("(pointer: coarse)").matches) root.style.overscrollBehaviorX = "none";
+
     const options = { passive: true } as const;
     document.addEventListener("touchstart", onStart, options);
     document.addEventListener("touchmove", onMove, options);
     document.addEventListener("touchend", onEnd, options);
     document.addEventListener("touchcancel", onCancel, options);
     return () => {
+      root.style.overscrollBehaviorX = previous;
       document.removeEventListener("touchstart", onStart);
       document.removeEventListener("touchmove", onMove);
       document.removeEventListener("touchend", onEnd);
