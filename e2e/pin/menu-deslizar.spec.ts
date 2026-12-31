@@ -17,12 +17,12 @@ test.beforeAll(async () => {
 test.afterAll(() => sb.stop());
 
 /** Un dedo de verdad: pasa por el mismo camino que en el teléfono, con el desplazamiento del navegador incluido. */
-async function swipe(page: Page, from: [number, number], to: [number, number], hold = 0) {
+async function swipe(page: Page, from: [number, number], to: [number, number], hold = 0, steps = 12) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from[0], y: from[1] }] });
   await page.waitForTimeout(hold);
-  for (let step = 1; step <= 12; step++) {
-    const at = (axis: 0 | 1) => from[axis] + ((to[axis] - from[axis]) * step) / 12;
+  for (let step = 1; step <= steps; step++) {
+    const at = (axis: 0 | 1) => from[axis] + ((to[axis] - from[axis]) * step) / steps;
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: at(0), y: at(1) }] });
     await page.waitForTimeout(16);
   }
@@ -37,7 +37,7 @@ const addZones = (page: Page) =>
       "beforeend",
       `<div style="height:2000px"></div>
        <div id="zona-ancha" style="position:fixed;z-index:25;left:0;right:0;top:300px;height:90px;overflow-x:auto;background:#fff"><div style="width:1600px;height:70px">Tabla ancha</div></div>
-       <input id="zona-campo" aria-label="Campo de prueba" style="position:fixed;z-index:25;left:0;width:100%;top:420px;height:50px;background:#fff" />
+       <input id="zona-campo" aria-label="Campo de prueba" style="position:fixed;z-index:25;left:0;width:100%;top:420px;height:50px;font-size:16px;background:#fff" />
        <button id="zona-boton" type="button" onclick="this.textContent='Presionado'" style="position:fixed;z-index:25;left:0;width:100%;top:480px;height:50px;background:#fff">Sin presionar</button>`,
     );
   });
@@ -71,6 +71,11 @@ test("deslizar hacia la derecha abre «Más»", async ({ page }) => {
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
   }
+  // Un gesto muy rápido, con pocos avisos del dedo, también cuenta.
+  await swipe(page, [100, middle], [330, middle], 0, 2);
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
   // Hacia la izquierda y desde el borde (ahí el teléfono vuelve atrás), no.
   await swipe(page, [300, middle], [120, middle]);
   await swipe(page, [6, middle], [200, middle]);
