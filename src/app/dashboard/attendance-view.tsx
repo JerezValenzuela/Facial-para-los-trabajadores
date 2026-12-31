@@ -174,7 +174,7 @@ export function AttendanceView({
         especial; esas horas van en su propio acumulador y no se suman a las suplementarias. Valores con <i>*</i> en gris: no marcó bien; se cuenta hasta las{" "}
         {report.settings.default_exit_time.slice(0, 5)} con {report.settings.lunch_allowed_minutes} min de almuerzo (sábado: hasta las{" "}
         {report.settings.half_day_exit_time.slice(0, 5)}) (horas
-        asumidas). Toca una fila para ver sus fotos. Horas en hora de Ecuador.
+        asumidas). Toca una fila para ver sus fotos; el estado del día está en el botón ⋯. Horas en hora de Ecuador.
       </p>
     </>
   );

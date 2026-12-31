@@ -15,9 +15,12 @@ type Selected = { employeeId: string; date: string; name: string };
 /** Qué se hace desde el menú ⋯ de una fila. */
 type AnnulMode = "anular" | "feriado" | "quitar" | "quitar_feriado";
 type AnnulTarget = Selected & { mode: AnnulMode };
-type MenuState = { row: ReportRow; top: number; left: number };
+/** Se abre hacia abajo (top) o, si no cabe, hacia arriba (bottom). */
+type MenuState = { row: ReportRow; top?: number; bottom?: number; left: number };
 
 const MENU_WIDTH = 272;
+/** Alto máximo aproximado del menú (estado del día + 3 opciones). */
+const MENU_HEIGHT = 300;
 
 /** Modo demostración: sin fotos, observaciones ni anulaciones (no hay datos reales que tocar). */
 const ReadOnlyContext = createContext(false);
@@ -27,7 +30,9 @@ const rowKey = (employeeId: string, date: string) => `${employeeId}|${date}`;
 /**
  * Tabla de asistencia: al tocar una fila se abren las fotos de ese día.
  * El botón "+" junto a la fecha abre la observación del día (una por empleado y día).
- * El botón ⋯ (al final) anula el día o lo marca como feriado: la fila queda tachada y no cuenta.
+ * El botón ⋯ (al final) muestra el estado del día, abre sus fotos y anula el día o lo marca como
+ * feriado: la fila queda tachada y no cuenta.
+ * En el computador la tabla entra completa en la pantalla (.jc-fit en globals.css), sin desplazarse.
  */
 export function AttendanceTable({
   rows,
@@ -94,8 +99,8 @@ export function AttendanceTable({
           </span>
         </li>
       </ul>
-      <div className="card hidden overflow-x-auto md:block">
-        <table className="min-w-full divide-y divide-slate-200">
+      <div className="jc-fit card hidden overflow-x-auto md:block">
+        <table className="w-full divide-y divide-slate-200">
           <thead className="sticky top-0 bg-slate-50">
             <tr>
               <th className="th">Fecha</th>
@@ -110,9 +115,7 @@ export function AttendanceTable({
               <th className="th">Exceso alm.</th>
               <th className="th">Atraso</th>
               <th className="th">Horas trab.</th>
-              <th className="th" title="Lunes a viernes: tiempo contable − 8 h. Negativo = debe tiempo.">Suplementarias</th>
-              <th className="th">Estado</th>
-              <th className="th">Fotos</th>
+              <th className="th" title="Lunes a viernes: tiempo contable − 8 h. Negativo = debe tiempo.">Suplemen&shy;tarias</th>
               <th className="th w-12">
                 <span className="sr-only">Opciones</span>
               </th>
@@ -130,10 +133,10 @@ export function AttendanceTable({
                 onMenu: (button: HTMLElement) => {
                   const rect = button.getBoundingClientRect();
                   const left = Math.max(8, Math.min(rect.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8));
-                  // Si no cabe hacia abajo, se abre hacia arriba.
-                  const below = rect.bottom + 6;
-                  const top = below + 190 > window.innerHeight ? Math.max(8, rect.top - 196) : below;
-                  setMenu((cur) => (cur?.row === r ? null : { row: r, top, left }));
+                  // Si no cabe hacia abajo (y arriba sí), se abre hacia arriba.
+                  const up = rect.bottom + 6 + MENU_HEIGHT > window.innerHeight && rect.top > MENU_HEIGHT;
+                  const place = up ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 };
+                  setMenu((cur) => (cur?.row === r ? null : { row: r, left, ...place }));
                 },
                 menuOpen: menu?.row === r,
               };
@@ -155,7 +158,7 @@ export function AttendanceTable({
               <td className={`td whitespace-nowrap ${supplementaryTone(total.supplementaryMinutes)}`}>
                 {formatSignedMinutes(total.supplementaryMinutes)}
               </td>
-              <td className="td" colSpan={3} />
+              <td className="td" />
             </tr>
           </tfoot>
         </table>
@@ -164,6 +167,10 @@ export function AttendanceTable({
         <RowMenu
           menu={menu}
           onClose={closeMenu}
+          onPhotos={() => {
+            setSelected({ employeeId: menu.row.employeeId, date: menu.row.date, name: menu.row.employeeName });
+            setMenu(null);
+          }}
           onPick={(mode) => {
             setAnnulTarget({ employeeId: menu.row.employeeId, date: menu.row.date, name: menu.row.employeeName, mode });
             setMenu(null);
@@ -204,8 +211,9 @@ function DateCell({ r, note, onNote, struck = false }: Pick<RowProps, "r" | "not
   return (
     <td className="td text-slate-600">
       <div className="flex items-start gap-2">
-        {!readOnly && <button
+        <button
           type="button"
+          disabled={readOnly}
           onClick={(e) => {
             e.stopPropagation(); // no abre las fotos
             onNote();
@@ -219,8 +227,8 @@ function DateCell({ r, note, onNote, struck = false }: Pick<RowProps, "r" | "not
           }`}
         >
           {note ? "📝" : "+"}
-        </button>}
-        <div className="min-w-0">
+        </button>
+        <div className="jc-fit-date min-w-0">
           <span className={`whitespace-nowrap ${struck ? "text-slate-400 line-through" : ""}`}>{formatDateLabel(r.date)}</span>
           <DayTag r={r} />
           {note && (
@@ -234,10 +242,8 @@ function DateCell({ r, note, onNote, struck = false }: Pick<RowProps, "r" | "not
   );
 }
 
-/** Última celda: botón ⋯ que abre el menú (anular día / feriado). */
+/** Última celda: botón ⋯ que abre el menú (estado, fotos, anular día / feriado). */
 function MenuCell({ r, onMenu, menuOpen }: Pick<RowProps, "r" | "onMenu" | "menuOpen">) {
-  const readOnly = useContext(ReadOnlyContext);
-  if (readOnly) return <td className="td w-12" />;
   return (
     <td className="td w-12 text-center">
       <button
@@ -279,7 +285,7 @@ function Row({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onMenu, men
       title={hasMarks ? "Ver las fotos de este día" : undefined}
     >
       <DateCell r={r} note={note} onNote={onNote} />
-      <td className="td font-medium">{r.employeeName}</td>
+      <td className="td jc-fit-wrap font-medium">{r.employeeName}</td>
       <td className="td">{branch}</td>
       <td className="td font-mono text-slate-500">
         {r.dayOff ? <span className="font-sans text-xs font-semibold text-sky-700">Libre</span> : r.entryTime}
@@ -298,11 +304,11 @@ function Row({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onMenu, men
           "—"
         )}
       </td>
-      <td className="td">
+      <td className="td jc-fit-wrap">
         {r.lunchMinutes !== null && !r.assumedLunch ? (
-          formatMinutes(r.lunchMinutes)
+          <span className="whitespace-nowrap">{formatMinutes(r.lunchMinutes)}</span>
         ) : r.assumedLunch ? (
-          <span className="text-slate-400 italic" title="No marcó el almuerzo: se descuenta el almuerzo permitido">
+          <span className="whitespace-nowrap text-slate-400 italic" title="No marcó el almuerzo: se descuenta el almuerzo permitido">
             {formatMinutes(lunchAllowedMinutes)}*
           </span>
         ) : r.arrivedAfterLunch ? (
@@ -314,18 +320,18 @@ function Row({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onMenu, men
         ) : (
           "—"
         )}
-        {r.lunchOngoing && <span className="ml-1 text-xs text-slate-500">(en curso)</span>}
+        {r.lunchOngoing && <span className="text-xs text-slate-500"> (en curso)</span>}
       </td>
       <td className="td">
         {r.lunchExcessMinutes > 0 ? (
-          <span className="rounded-full border border-red-300 bg-red-100 px-2.5 py-0.5 text-[12.5px] font-semibold text-red-800">+{r.lunchExcessMinutes} min</span>
+          <span className="jc-fit-pill rounded-full border border-red-300 bg-red-100 px-2.5 py-0.5 text-[12.5px] font-semibold text-red-800">+{r.lunchExcessMinutes} min</span>
         ) : (
           <span className="text-slate-400">0</span>
         )}
       </td>
       <td className="td">
         {r.lateMinutes > 0 ? (
-          <span className="rounded-full border border-red-300 bg-red-100 px-2.5 py-0.5 text-[12.5px] font-semibold text-red-800">+{r.lateMinutes} min</span>
+          <span className="jc-fit-pill rounded-full border border-red-300 bg-red-100 px-2.5 py-0.5 text-[12.5px] font-semibold text-red-800">+{r.lateMinutes} min</span>
         ) : (
           <span className="text-slate-400">0</span>
         )}
@@ -359,25 +365,6 @@ function Row({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onMenu, men
           </span>
         )}
       </td>
-      <td className="td">
-        <Badge
-          tone={
-            r.status === "completo"
-              ? "green"
-              : r.status === "en_curso" || r.status === "permiso"
-                ? "blue"
-                : r.status === "libre"
-                  ? "gray"
-                  : "yellow"
-          }
-        >
-          {STATUS_LABEL[r.status]}
-        </Badge>
-        {r.permission && r.status !== "permiso" && (
-          <span className="mt-1 block text-xs text-sky-700">Permiso: {formatPermission(r.permission)}</span>
-        )}
-      </td>
-      <td className="td">{hasMarks ? <span className="text-brand-700">📷 Ver</span> : <span className="text-slate-400">—</span>}</td>
       <MenuCell r={r} onMenu={onMenu} menuOpen={menuOpen} />
     </tr>
   );
@@ -550,10 +537,10 @@ function AnnulledRow({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onM
     <tr
       className={`jc-annulled bg-slate-100 ${hasMarks ? "cursor-pointer" : ""}`}
       onClick={hasMarks ? onOpen : undefined}
-      title={hasMarks ? "Día anulado (no cuenta). Toca para ver las fotos" : "Día anulado (no cuenta)"}
+      title={`${annulmentLabel(a, true)} · No cuenta${hasMarks ? ". Toca para ver las fotos" : ""}`}
     >
       <DateCell r={r} note={note} onNote={onNote} struck />
-      <td className={struck}>{r.employeeName}</td>
+      <td className={`${struck} jc-fit-wrap`}>{r.employeeName}</td>
       <td className={struck}>{branch}</td>
       <td className={mono}>{r.dayOff ? "Libre" : r.entryTime}</td>
       <td className={mono}>{formatTime(r.entrada)}</td>
@@ -573,19 +560,6 @@ function AnnulledRow({ r, branch, note, lunchAllowedMinutes, onOpen, onNote, onM
       <td className={`${struck} whitespace-nowrap`}>
         {r.supplementaryMinutes === null ? "—" : formatSignedMinutes(r.supplementaryMinutes)}
       </td>
-      <td className="td">
-        <Badge tone="gray">
-          {a.kind === "feriado" ? "📅 " : "🚫 "}
-          {annulmentLabel(a)}
-        </Badge>
-        {a.reason && (
-          <span className="mt-1 block max-w-48 text-xs text-slate-600" title={a.reason}>
-            {a.reason}
-          </span>
-        )}
-        <span className="mt-0.5 block text-[11px] text-slate-400">No cuenta</span>
-      </td>
-      <td className="td">{hasMarks ? <span className="text-brand-700">📷 Ver</span> : <span className="text-slate-400">—</span>}</td>
       <MenuCell r={r} onMenu={onMenu} menuOpen={menuOpen} />
     </tr>
   );
@@ -613,17 +587,55 @@ function annulMenuItems(r: ReportRow): AnnulMenuItem[] {
 
 }
 
+/** Estado del día (iba en su propia columna): se lee al abrir el menú ⋯. */
+function MenuDayState({ r }: { r: ReportRow }) {
+  const a = r.annulment;
+  if (a)
+    return (
+      <>
+        <Badge tone="gray">
+          {a.kind === "feriado" ? "📅 " : "🚫 "}
+          {annulmentLabel(a)} · No cuenta
+        </Badge>
+        {a.reason && <span className="mt-1 block text-xs text-slate-600">{a.reason}</span>}
+      </>
+    );
+  return (
+    <>
+      <Badge
+        tone={
+          r.status === "completo"
+            ? "green"
+            : r.status === "en_curso" || r.status === "permiso"
+              ? "blue"
+              : r.status === "libre"
+                ? "gray"
+                : "yellow"
+        }
+      >
+        {STATUS_LABEL[r.status]}
+      </Badge>
+      {r.permission && r.status !== "permiso" && (
+        <span className="mt-1 block text-xs text-sky-700">Permiso: {formatPermission(r.permission)}</span>
+      )}
+    </>
+  );
+}
+
 /** Menú flotante del botón ⋯ (se cierra al tocar fuera, con Escape o al desplazar). */
 function RowMenu({
   menu,
   onClose,
+  onPhotos,
   onPick,
 }: {
   menu: MenuState;
   onClose: () => void;
+  onPhotos: () => void;
   onPick: (mode: AnnulMode) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const readOnly = useContext(ReadOnlyContext);
   const r = menu.row;
 
   useEffect(() => {
@@ -649,7 +661,13 @@ function RowMenu({
     };
   }, [onClose]);
 
-  const items = annulMenuItems(r);
+  const items: { key: string; icon: string; label: string; hint: string; onClick: () => void }[] = annulMenuItems(r).map((it) => ({
+    ...it,
+    key: it.mode,
+    onClick: () => onPick(it.mode),
+  }));
+  if (hasMarksOf(r))
+    items.unshift({ key: "fotos", icon: "📷", label: "Ver las fotos", hint: "Las fotos de las marcaciones de este día", onClick: onPhotos });
 
   return (
     <div
@@ -657,17 +675,21 @@ function RowMenu({
       role="menu"
       aria-label={`Opciones del día de ${r.employeeName}`}
       className="jc-menu fixed z-40 overflow-hidden"
-      style={{ top: menu.top, left: menu.left, width: MENU_WIDTH }}
+      style={{ top: menu.top, bottom: menu.bottom, left: menu.left, width: MENU_WIDTH }}
     >
-      <p className="border-b border-slate-200 px-4 py-2.5 text-xs text-slate-500">
-        {r.employeeName} · {formatDateLabel(r.date)}
-      </p>
+      <div className="border-b border-slate-200 px-4 py-2.5">
+        <p className="mb-1.5 text-xs text-slate-500">
+          {r.employeeName} · {formatDateLabel(r.date)}
+        </p>
+        <MenuDayState r={r} />
+      </div>
       {items.map((it) => (
         <button
-          key={it.mode}
+          key={it.key}
           type="button"
           role="menuitem"
-          onClick={() => onPick(it.mode)}
+          disabled={readOnly}
+          onClick={it.onClick}
           className="flex w-full items-start gap-3 px-4 py-2.5 text-left transition hover:bg-slate-100 focus-visible:bg-slate-100 focus-visible:outline-none"
         >
           <span aria-hidden className="text-base leading-5">
@@ -679,6 +701,9 @@ function RowMenu({
           </span>
         </button>
       ))}
+      {readOnly && (
+        <p className="border-t border-slate-200 px-4 py-2 text-xs text-slate-500">Demostración: estas opciones solo funcionan en el panel real.</p>
+      )}
     </div>
   );
 }

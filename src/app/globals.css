@@ -1713,3 +1713,73 @@ body {
     line-height: 1.15;
   }
 }
+
+/* Lista completa de asistencia: entra entera en el ancho disponible, sin desplazarse a los lados.
+   Los títulos y los nombres pueden ocupar dos líneas; las horas nunca se parten. */
+@media screen and (min-width: 768px) {
+  .jc-dash .jc-fit .th {
+    padding: 10px 3px;
+    font-size: 9.5px;
+    letter-spacing: 0;
+    line-height: 1.25;
+    white-space: normal;
+    vertical-align: bottom;
+  }
+  .jc-dash .jc-fit .td,
+  .jc-dash .jc-fit .td.font-mono {
+    padding: 8px 3px;
+    font-size: 11.5px;
+  }
+  .jc-dash .jc-fit .td.jc-fit-wrap {
+    white-space: normal;
+  }
+  .jc-dash .jc-fit :is(.th, .td):first-child {
+    padding-left: 10px;
+  }
+  .jc-dash .jc-fit :is(.th, .td):last-child {
+    width: 36px;
+    padding-right: 8px;
+  }
+  .jc-dash .jc-fit .jc-fit-pill {
+    padding-inline: 5px;
+    font-size: inherit;
+  }
+  /* La etiqueta del día y la observación usan el ancho de la fecha: no ensanchan la columna. */
+  .jc-dash .jc-fit .jc-fit-date > :is(span + span, p) {
+    width: 0;
+    min-width: 100%;
+    max-width: none;
+    white-space: normal;
+  }
+  .jc-dash .jc-fit .jc-fit-date > span + span {
+    display: block;
+  }
+}
+@media screen and (min-width: 1280px) {
+  .jc-dash .jc-fit .th {
+    padding: 11px 5px;
+    font-size: 10.5px;
+    letter-spacing: 0.02em;
+  }
+  .jc-dash .jc-fit .td,
+  .jc-dash .jc-fit .td.font-mono {
+    padding: 9px 5px;
+    font-size: 12.5px;
+  }
+}
+@media screen and (min-width: 1500px) {
+  .jc-dash .jc-fit .th {
+    padding: 13px 8px;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+  .jc-dash .jc-fit .td,
+  .jc-dash .jc-fit .td.font-mono {
+    padding: 10px 8px;
+    font-size: 13.5px;
+  }
+  .jc-dash .jc-fit .jc-fit-pill {
+    padding-inline: 9px;
+    font-size: 12.5px;
+  }
+}
