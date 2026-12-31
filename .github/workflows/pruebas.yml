@@ -2,26 +2,23 @@
 # Datos ficticios y una base local dentro del propio corredor. No publica nada.
 name: Pruebas completas
 on: { push: { branches: ["claude/menu-deslizar-pruebas"] } }
-permissions: { contents: write }
+permissions: { contents: read }
 jobs:
   todo:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { version: [nueva-1, nueva-2, nueva-3, publicada] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund
+      - name: Comparar con lo publicado
+        if: matrix.version == 'publicada'
+        run: git fetch -q --depth 1 origin main && git rm -rq src e2e && git checkout FETCH_HEAD -- src e2e
       - run: npx playwright test
         continue-on-error: true
-        if: ${{ !cancelled() }}
       - run: npm run test:e2e:pin
         continue-on-error: true
-        if: ${{ !cancelled() }}
-      - name: Fotos
-        if: always()
-        run: |
-          [ -d test-results ] || exit 0
-          mkdir -p fotos-menu && find test-results -name '*.png' -exec cp {} fotos-menu/ \;
-          git add -f fotos-menu
-          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Fotos de la prueba [vercel skip]" && git push -q || true
