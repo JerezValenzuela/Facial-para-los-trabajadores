@@ -44,7 +44,7 @@ const addZones = (page: Page) =>
 
 test.afterEach(async ({ page }, info) => {
   const l = await page.evaluate(() => (window as unknown as { __l?: string[] }).__l ?? ["SIN REGISTRO"]);
-  console.log("DIAG", info.status, page.url(), info.status === "passed" ? "" : l.slice(-90).join("\n"));
+  console.log("DIAG", info.status, page.url(), l.filter((x) => info.status !== "passed" || /touchstart|touchmove/.test(x)).slice(-90).join("\n"));
 });
 test("diag deslizar hacia la derecha abre «Más»", async ({ page }) => {
   await page.goto("/login");
@@ -61,7 +61,7 @@ test("diag deslizar hacia la derecha abre «Más»", async ({ page }) => {
     for (const n of ["touchstart", "touchmove", "touchend", "touchcancel", "click", "scroll", "pointercancel"]) document.addEventListener(n, (e) => {
       const t = (e as TouchEvent).changedTouches?.[0]; const el = e.target as Element;
       let chain = ""; if (n === "touchstart") for (let x: Element | null = el; x && x !== document.body; x = x.parentElement) { const c = getComputedStyle(x); if (x.scrollLeft > 0 || c.touchAction !== "auto") chain += x.className + "/" + x.scrollLeft + "/" + c.touchAction + ";"; }
-      log(n + " " + (t ? Math.round(t.clientX) + "," + Math.round(t.clientY) : "") + " " + (el.tagName ?? "doc") + " " + chain + (n === "touchstart" ? " win=" + [...document.querySelectorAll("dialog[open], [role=dialog], [role=alertdialog], [role=menu], [role=listbox]")].map((x) => x.outerHTML.slice(0, 80) + x.getClientRects().length) + " vv=" + visualViewport!.offsetLeft + " sel=" + getSelection() : ""));
+      log(n + " ts=" + Math.round(e.timeStamp) + " " + (t ? Math.round(t.clientX) + "," + Math.round(t.clientY) : "") + " " + (el.tagName ?? "doc") + " " + chain + (n === "touchstart" ? " win=" + [...document.querySelectorAll("dialog[open], [role=dialog], [role=alertdialog], [role=menu], [role=listbox]")].map((x) => x.outerHTML.slice(0, 80) + x.getClientRects().length) + " vv=" + visualViewport!.offsetLeft + " sel=" + getSelection() : ""));
     }, { capture: true, passive: true });
     new MutationObserver(() => log("menu=" + !!document.querySelector(".jc-more-sheet"))).observe(document.querySelector(".jc-tabbar")!.parentElement!, { childList: true, subtree: true });
   });
