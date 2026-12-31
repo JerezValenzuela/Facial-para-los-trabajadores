@@ -55,6 +55,8 @@ export function useSwipeToOpen(button: RefObject<HTMLButtonElement | null>) {
       // Al levantar el dedo llega aquí también su último punto: un gesto rápido puede no avisar de los anteriores.
       const touch = event.changedTouches[0];
       if (!start || !touch) return;
+      // Chrome puede entregar tarde el último punto del gesto anterior: no es de este.
+      if (event.timeStamp < start.time) return;
       const step = swipeStep(start, { x: touch.clientX, y: touch.clientY });
       if (!start.moved && !isTremor(start, { x: touch.clientX, y: touch.clientY })) {
         start.moved = true;
