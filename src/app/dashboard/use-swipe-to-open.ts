@@ -8,8 +8,6 @@ const OWN_GESTURE = "canvas, input[type=range], [role=slider], .leaflet-containe
 const FIELD = "input, textarea, [contenteditable]";
 /** Dejar el dedo quieto sobre un campo mueve el cursor o selecciona texto. */
 const LONG_PRESS = 400;
-/** Si la página subió o bajó más que esto, el dedo la estaba moviendo. */
-const STILL_PAGE = 12;
 const WINDOWS = "dialog[open], [role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
 
 const selectedText = () => window.getSelection()?.toString() ?? "";
@@ -33,7 +31,7 @@ function usesHorizontal(target: Element): boolean {
  */
 export function useSwipeToOpen(button: RefObject<HTMLButtonElement | null>) {
   useEffect(() => {
-    let start: (Point & { scroll: number; time: number; inField: boolean; moved: boolean; selection: string }) | null = null;
+    let start: (Point & { time: number; inField: boolean; moved: boolean; selection: string }) | null = null;
 
     const onStart = (event: TouchEvent) => {
       start = null;
@@ -47,7 +45,6 @@ export function useSwipeToOpen(button: RefObject<HTMLButtonElement | null>) {
       start = {
         x: touch.clientX,
         y: touch.clientY,
-        scroll: window.scrollY,
         time: event.timeStamp,
         inField: target.closest(FIELD) !== null,
         moved: false,
@@ -55,7 +52,8 @@ export function useSwipeToOpen(button: RefObject<HTMLButtonElement | null>) {
       };
     };
     const onMove = (event: TouchEvent) => {
-      const touch = event.touches[0];
+      // Al levantar el dedo llega aquí también su último punto: un gesto rápido puede no avisar de los anteriores.
+      const touch = event.changedTouches[0];
       if (!start || !touch) return;
       const step = swipeStep(start, { x: touch.clientX, y: touch.clientY });
       if (!start.moved && !isTremor(start, { x: touch.clientX, y: touch.clientY })) {
@@ -63,12 +61,15 @@ export function useSwipeToOpen(button: RefObject<HTMLButtonElement | null>) {
         if (start.inField && event.timeStamp - start.time > LONG_PRESS) start = null;
       }
       if (!start || step === "wait") return;
-      const scrolled = Math.abs(window.scrollY - start.scroll) > STILL_PAGE;
       const selecting = selectedText() !== start.selection;
       start = null;
-      if (step === "open" && !scrolled && !selecting) button.current?.click();
+      if (step === "open" && !selecting) button.current?.click();
     };
-    const onEnd = () => {
+    const onEnd = (event: TouchEvent) => {
+      onMove(event);
+      start = null;
+    };
+    const onCancel = () => {
       start = null;
     };
 
@@ -76,12 +77,12 @@ export function useSwipeToOpen(button: RefObject<HTMLButtonElement | null>) {
     document.addEventListener("touchstart", onStart, options);
     document.addEventListener("touchmove", onMove, options);
     document.addEventListener("touchend", onEnd, options);
-    document.addEventListener("touchcancel", onEnd, options);
+    document.addEventListener("touchcancel", onCancel, options);
     return () => {
       document.removeEventListener("touchstart", onStart);
       document.removeEventListener("touchmove", onMove);
       document.removeEventListener("touchend", onEnd);
-      document.removeEventListener("touchcancel", onEnd);
+      document.removeEventListener("touchcancel", onCancel);
     };
   }, [button]);
 }
