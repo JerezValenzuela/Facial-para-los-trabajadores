@@ -14,7 +14,7 @@ import {
   IconStore,
   IconUsers,
 } from "@/components/icons";
-import { useSwipeToOpen } from "./use-swipe-to-open";
+import { useSwipeMenu } from "./use-swipe-menu";
 
 const items = [
   { href: "/dashboard", label: "Asistencia", Icon: IconClock, exact: true },
@@ -125,13 +125,14 @@ const mobileMore = ["/dashboard/calendario", "/dashboard/configuracion-asistenci
 /**
  * Teléfono: barra inferior para usar con el pulgar (Asistencia, Empleados, Intentos, Alertas)
  * y «Más» con Calendario laboral, Configuración de asistencia, Sucursales y Configuración. Respeta la barra de inicio del iPhone.
- * «Más» también se abre deslizando el dedo de izquierda a derecha por la pantalla.
+ * «Más» también se abre deslizando el dedo de izquierda a derecha por la pantalla, y se cierra deslizando al revés.
  */
 export function MobileNav() {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
-  useSwipeToOpen(moreButton);
+  const sheet = useRef<HTMLDivElement>(null);
+  useSwipeMenu(moreButton, sheet, moreButton);
   const isActive = (href: string, exact?: boolean) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
   const moreActive = mobileMore.some((i) => isActive(i.href));
@@ -149,7 +150,7 @@ export function MobileNav() {
         <div className="jc-sheet-backdrop md:hidden" onClick={() => setMoreOpen(false)} aria-hidden="true" />
       )}
       {moreOpen && (
-        <div className="jc-more-sheet md:hidden" role="menu" aria-label="Más secciones">
+        <div ref={sheet} className="jc-more-sheet md:hidden" role="menu" aria-label="Más secciones">
           {mobileMore.map(({ href, label, Icon }) => (
             <Link
               key={href}
